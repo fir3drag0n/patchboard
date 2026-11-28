@@ -4,7 +4,9 @@
 
 - **No more icon misses:** Weather, Wake-on-LAN, Tessie and BitAxe show their
   lettered mark straight away instead of asking for an icon neither icon set
-  draws, and Speedtest Tracker gets its real icon.
+  draws, and Speedtest Tracker gets its real icon. Stacks asks once which of
+  your own containers have an icon, so a custom app shows its letter without
+  a failed request for each.
 - **A tidier foot on a phone:** the board's Edit header, Add widget,
   Arrange board and New board sit two by two under the version, instead of
   three on a line and one left over.

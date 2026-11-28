@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { ChecksData, Container, Service, ServiceCheck, Snapshot } from '../../shared/types.ts';
 
 export type JackState = 'up' | 'warn' | 'down' | 'idle' | 'none';
@@ -141,4 +142,36 @@ export function statusLine(c: Container, svc?: Service): string {
 
 export function isExternal(href?: string): boolean {
   return !!href && /^https?:\/\//.test(href);
+}
+
+/** The name an icon is asked for by: "Cogc Print" and "cogc_print" are "cogc-print". */
+export const iconName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+const knownIcons = new Map<string, boolean>();
+
+/**
+ * Which of these names the icon sets draw, asked once and remembered for the
+ * session: an unknown one gets the lettered mark without a request that fails.
+ * Until the answer arrives, nothing is asked for at all.
+ */
+export function useKnownIcons(names: string[]): (name: string) => boolean | undefined {
+  const want = [...new Set(names.map(iconName))].filter((n) => n.length > 1 && !knownIcons.has(n)).sort();
+  const [, redraw] = useState(0);
+  const key = want.join(',');
+  useEffect(() => {
+    if (!key) return;
+    let gone = false;
+    fetch(`/api/icon-names?names=${encodeURIComponent(key)}`)
+      .then((r) => (r.ok ? r.json() : { known: [] }))
+      .then((b: { known: string[] }) => {
+        const yes = new Set(b.known);
+        for (const n of key.split(',')) knownIcons.set(n, yes.has(n));
+        if (!gone) redraw((x) => x + 1);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [key]);
+  return (name) => knownIcons.get(iconName(name));
 }

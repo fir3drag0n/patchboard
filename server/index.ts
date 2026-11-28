@@ -2621,6 +2621,16 @@ app.get('/api/icons/:file', (c) => {
 const icons = iconCache(join(config.dataDir, 'icon-cache'));
 const selfhstIcons = iconCache(join(config.dataDir, 'icon-cache', 'selfhst'), 'https://cdn.jsdelivr.net/gh/selfhst/icons');
 const iconIdx = iconIndex(join(config.dataDir, 'icon-cache'));
+// Which of these names either icon set draws, by name or alias: a page asks
+// once for the containers with no icon of their own, and draws the lettered
+// mark for the rest instead of asking for each and getting a 404.
+app.get('/api/icon-names', async (c) => {
+  const names = [...new Set((c.req.query('names') ?? '').split(','))].filter((n) => /^[a-z0-9][a-z0-9._-]{0,80}$/.test(n)).slice(0, 200);
+  const known: string[] = [];
+  for (const n of names) if (await iconIdx.resolve([n])) known.push(n);
+  return c.json({ known });
+});
+
 app.get('/api/icon/:kind/:file', async (c) => {
   const kind = c.req.param('kind');
   const file = c.req.param('file');

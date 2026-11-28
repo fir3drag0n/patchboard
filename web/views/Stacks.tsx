@@ -10,7 +10,7 @@ import { Icon } from '../components/ui.tsx';
 import { useJson } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { pct, plural, size } from '../lib/format.ts';
-import { containerMap, ctrState, stackKey, type JackState, serviceFor, statusLine } from '../lib/services.ts';
+import { containerMap, ctrState, stackKey, useKnownIcons, type JackState, serviceFor, statusLine } from '../lib/services.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
@@ -41,6 +41,8 @@ export function Stacks() {
     return () => m.removeEventListener('change', on);
   }, []);
   const uptime = useJson<UptimeData>('/api/uptime?days=14', 5 * 60_000).data;
+  // Containers with no icon of their own: asked about once, so a custom app gets its letter without a failed request.
+  const hasIcon = useKnownIcons(snap ? [...containerMap(snap).values()].filter((c) => !serviceFor(snap, c.name)?.icon).map((c) => serviceFor(snap, c.name)?.name ?? c.name) : []);
 
   // Arriving from a container page's breadcrumb: scroll to that stack.
   useEffect(() => {
@@ -204,7 +206,7 @@ export function Stacks() {
                   <li key={c.name} className={act ? 'has-act' : undefined}>
                     <Link to={`/c/${c.name}`} className="srow" data-state={st}>
                       <span className="srow-id">
-                        <span className="srow-icon"><Icon name={svc?.name ?? c.name} icon={svc?.icon} size={18} /></span>
+                        <span className="srow-icon"><Icon name={svc?.name ?? c.name} icon={svc?.icon ?? (hasIcon(svc?.name ?? c.name) ? undefined : '')} size={18} /></span>
                         <span className="srow-name">{c.name}</span>
                         {svc && svc.name.toLowerCase() !== c.name && <span className="srow-app">{svc.name}</span>}
                         {hasUpdate(c) && !act && <span className="tag tag-update" title={c.staleImage ? 'A newer copy is downloaded; Update switches to it' : 'A newer image is out'}>update</span>}
