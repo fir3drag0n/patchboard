@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Upcoming stays inside its days:** a day shows as many releases as fit
+  its box, measured instead of guessed, so a long title no longer pushes the
+  last one out of the box; the rest are behind "N more", which scrolls
+  inside the day.
 - **No more icon misses:** Weather, Wake-on-LAN, Tessie and BitAxe show their
   lettered mark straight away instead of asking for an icon neither icon set
   draws, and Speedtest Tracker gets its real icon. Stacks asks once which of

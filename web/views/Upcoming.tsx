@@ -1,7 +1,7 @@
 // Two weeks of episodes and films as a grid of days: it fills a wide screen
 // instead of stretching one list across it, and folds to a list on a phone.
 
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReleaseItem } from '../../shared/types.ts';
 import { Empty } from '../components/ui.tsx';
 import { dayLabel, dayOffset, plural } from '../lib/format.ts';
@@ -150,42 +150,48 @@ function WeekGrid({ items, now }: { items: ReleaseItem[]; now: number }) {
   );
 }
 
-/** A calendar day: three releases, then the rest a click away, so every week fits. */
+/**
+ * A calendar day: as many releases as fit its box, measured rather than
+ * guessed (a long title takes more room), cut cleanly after the last whole
+ * one, and the rest a click away, scrolling inside the day instead of
+ * spilling out of it.
+ */
 function DayList({ list }: { list: ReturnType<typeof groupDrops> }) {
   const [all, setAll] = useState(false);
-  const SHOWN = useFits();
-  const shown = all ? list : list.slice(0, SHOWN);
+  const box = useRef<HTMLUListElement>(null);
+  const [fit, setFit] = useState<{ shown: number; cut: number; room: number } | null>(null);
+  useLayoutEffect(() => {
+    const ul = box.current;
+    const cell = ul?.closest<HTMLElement>('.cal-day');
+    if (!ul || !cell) return;
+    const measure = () => {
+      const top = ul.getBoundingClientRect().top;
+      const room = cell.getBoundingClientRect().bottom - top - 6;
+      const bottoms = [...ul.children].map((li) => li.getBoundingClientRect().bottom - top);
+      if (bottoms.every((b) => b <= room)) return setFit({ shown: bottoms.length, cut: room, room });
+      // Leave a line for "N more", and always show at least one.
+      const withMore = room - 26;
+      const shown = Math.max(1, bottoms.filter((b) => b <= withMore).length);
+      setFit({ shown, cut: bottoms[shown - 1], room });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(cell);
+    return () => ro.disconnect();
+  }, [list.length]);
+  const more = fit ? list.length - fit.shown : 0;
   return (
     <>
-      <ul>
-        {shown.map((it) => (
+      <ul ref={box} className={all ? 'is-open' : undefined} style={fit ? { maxHeight: all ? Math.max(fit.room - 26, fit.cut) : fit.cut } : undefined}>
+        {list.map((it) => (
           <ReleaseRow key={it.id} it={it} art />
         ))}
       </ul>
-      {list.length > SHOWN && (
+      {more > 0 && (
         <button type="button" className="text-button cal-more" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `${list.length - SHOWN} more`}
+          {all ? 'Show fewer' : `${more} more`}
         </button>
       )}
     </>
   );
-}
-
-/** How many releases a calendar day can show so three weeks fit the window. */
-function useFits(): number {
-  const calc = () => {
-    if (typeof window === 'undefined') return 3;
-    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
-    const h = window.innerHeight / zoom;
-    const row = (h - 56 - 200) / 3;
-    const item = window.innerWidth / zoom >= 1600 ? 82 : 66;
-    return Math.max(1, Math.floor((row - 52) / item));
-  };
-  const [n, setN] = useState(calc);
-  useEffect(() => {
-    const on = () => setN(calc());
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  return n;
 }

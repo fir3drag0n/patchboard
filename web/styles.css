@@ -7274,6 +7274,16 @@ a.date:hover {
   min-width: 0;
 }
 
+.cal-day ul.is-open {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+}
+
 .cal-day.is-empty {
   background: transparent;
 }
@@ -7298,6 +7308,8 @@ a.date:hover {
   list-style: none;
   margin: 0;
   padding: 0;
+  /* Cut after the last release that fits whole; opened, the rest scroll inside the day. */
+  overflow: hidden;
 }
 
 /* Inside a calendar day: poster, then title, episode and time stacked. */
