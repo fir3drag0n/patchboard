@@ -11926,10 +11926,11 @@ html[data-eink] .car-callout.is-soft .car-num {
   color: var(--accent);
 }
 
-/* A phone: the version gets its own line above the three actions. */
+/* A phone: the version on its own line, the four actions two by two beneath it, none left alone on a line. */
 @media (max-width: 600px) {
-  .board-foot { flex-wrap: wrap; row-gap: 8px; justify-content: flex-start; }
-  .version-line { flex-basis: 100%; text-align: left; }
+  .board-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; justify-items: start; }
+  .board-foot > .text-button { min-height: 36px; }
+  .version-line { grid-column: 1 / -1; text-align: left; margin-bottom: 4px; }
 }
 
 .whats-new {

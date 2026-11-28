@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A tidier foot on a phone:** the board's Edit header, Add widget,
+  Arrange board and New board sit two by two under the version, instead of
+  three on a line and one left over.
 - **Each container remembers its updates:** its page lists when it was
   updated or rolled back, from which image to which, how long it took and
   whether it failed, the last 20, kept through a restart.
