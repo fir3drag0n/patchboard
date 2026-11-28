@@ -10559,6 +10559,47 @@ html[data-eink] .car-callout.is-soft .car-num {
   color: var(--ink-3);
 }
 
+/* A container's updates: when, what changed, how long it took. */
+.update-history {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.update-history li {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+.uh-when,
+.uh-took {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.uh-images {
+  margin-left: 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 760px) {
+  .update-history li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .uh-when {
+    grid-column: 1 / -1;
+  }
+}
+
 /* How long a finished update step took. */
 .update-took {
   margin-left: 8px;

@@ -1451,5 +1451,6 @@
  "Hold at this version": "Ferma a questa versione",
  "Keep it on the version it runs: no update marks or alerts until you release it": "Tienilo sulla versione che usa: nessun segnale di aggiornamento né avviso finché non lo sblocchi",
  "Release": "Sblocca",
- "released the version hold on": "ha tolto il blocco di versione di"
+ "released the version hold on": "ha tolto il blocco di versione di",
+ "Updates": "Aggiornamenti"
 }

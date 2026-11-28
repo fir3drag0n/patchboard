@@ -234,6 +234,18 @@ export interface UpdateStep {
   endedAt?: number;
 }
 
+/** One finished update or rollback, in a container's history. */
+export interface UpdateRecord {
+  at: number;
+  kind: 'update' | 'rollback' | 'auto-rollback';
+  status: 'done' | 'failed';
+  /** Short image ids, before and after. */
+  from?: string;
+  to?: string;
+  tookMs?: number;
+  error?: string;
+}
+
 /** A pull-and-recreate (or rollback) run, streamed to the container page. */
 export interface UpdateJob {
   id: string;

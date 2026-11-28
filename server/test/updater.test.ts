@@ -358,3 +358,18 @@ test("each step keeps its own time on the server's clock, so the browser's clock
   assert.ok(healthy.startedAt! >= pull.endedAt!, 'a later step starts its clock after the one before ends');
   assert.ok(typeof j.serverNow === 'number' && Math.abs(j.serverNow - Date.now()) < 5000, 'every copy says what time the server has');
 });
+
+test("a container's updates and rollbacks stay in its history, newest first, and a pull that found nothing isn't one", async () => {
+  const { updateHistory } = await import('../update-history.ts');
+  const before = updateHistory('sonarr').length;
+  plan.health = 'healthy';
+  const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  const after = updateHistory('sonarr');
+  if (j.to === j.from) assert.equal(after.length, before, 'nothing new: nothing recorded');
+  else {
+    assert.equal(after.length, before + 1);
+    assert.deepEqual([after[0].kind, after[0].status], ['update', 'done']);
+    assert.equal(after[0].to, j.to);
+    assert.ok(after.every((r, i) => i === 0 || r.at <= after[i - 1].at), 'newest first');
+  }
+});

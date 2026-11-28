@@ -29,6 +29,7 @@ import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
+import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
 import type { SelfCheck } from '../shared/types.ts';
@@ -343,6 +344,20 @@ async function waitHealthy(name: string, isAnswering: () => Promise<boolean | nu
   throw new Error(`Not healthy after ${Math.round(timeoutMs / 1000)} s (${lastHealth || 'not running'})`);
 }
 
+/** Keep a finished update or rollback in the container's history; an update that found nothing new changed nothing. */
+function remember(j: UpdateJob, auto = false): void {
+  if (j.kind === 'update' && j.status === 'done' && j.to === j.from) return;
+  recordUpdate(j.container, {
+    at: j.startedAt,
+    kind: j.kind === 'update' ? 'update' : auto ? 'auto-rollback' : 'rollback',
+    status: j.status === 'done' ? 'done' : 'failed',
+    ...(j.from ? { from: j.from } : {}),
+    ...(j.to ? { to: j.to } : {}),
+    ...(j.finishedAt ? { tookMs: j.finishedAt - j.startedAt } : {}),
+    ...(j.error ? { error: j.error.slice(0, 200) } : {}),
+  });
+}
+
 type Job = UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[] };
 
 export async function startUpdate(c: Container, isAnswering: () => Promise<boolean | null>, onDone: () => void): Promise<UpdateJob> {
@@ -432,6 +447,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       j.status = 'failed';
     } finally {
       j.finishedAt = Date.now();
+      remember(j);
       // Recreated on the new image and it never came back healthy: put the
       // previous one back now, instead of leaving it broken until someone looks.
       const unhealthy = j.status === 'failed' && j.steps.find((s) => s.key === 'healthy')?.status === 'failed';
@@ -519,6 +535,7 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
       j.status = 'failed';
     } finally {
       j.finishedAt = Date.now();
+      remember(j, auto);
       emit(j);
       onDone();
       release();
@@ -562,6 +579,7 @@ export function startDemoRollback(fromJobId: string, onDone: () => void): Update
       step(j, 'healthy', 'done', 'healthy');
       j.status = 'done';
       j.finishedAt = Date.now();
+      remember(j);
       clearInterval(tick);
       recordEvent('container.action', prev.container, 'rollback');
       onDone();
@@ -609,6 +627,7 @@ export function startDemoUpdate(name: string, onDone: () => void): UpdateJob {
       step(j, 'healthy', 'done', 'healthy');
       j.status = 'done';
       j.finishedAt = Date.now();
+      remember(j);
       clearInterval(tick);
       // Updated: the mark goes, as a real update clears it once the new image runs.
       clearUpdate(name);

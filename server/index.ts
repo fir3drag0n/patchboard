@@ -101,6 +101,7 @@ import { demoQuotes, quotes } from './markets.ts';
 import { samples } from './samples.ts';
 import { canFindKey, findKey, keyAddresses, keyContainer } from './keyfind.ts';
 import { releaseNotes, repoOf, since } from './release-notes.ts';
+import { updateHistory } from './update-history.ts';
 import { composeDigest, digestSettings, gatherDigest, saveDigest } from './digest.ts';
 import { bmp, drawPanel, png, drawNumberPanel, PANEL_FORMAT } from './panel.ts';
 import { historyFor, type Reading, readingOf } from '../shared/reading.ts';
@@ -757,6 +758,13 @@ app.get('/api/monitor/feed', (c) =>
 // One container's detail: inspect (without env), plus who depends on it.
 // What an update to this container brings: the releases of the project its
 // image names as its source, newer than the version it runs. GitHub only.
+// A container's updates and rollbacks, newest first: what ran when, kept past a restart.
+app.get('/api/containers/:name/updates', (c) => {
+  const name = c.req.param('name');
+  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+  return c.json({ updates: updateHistory(name) });
+});
+
 app.get('/api/containers/:name/notes', async (c) => {
   const name = c.req.param('name');
   if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);

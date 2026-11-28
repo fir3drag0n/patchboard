@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Each container remembers its updates:** its page lists when it was
+  updated or rolled back, from which image to which, how long it took and
+  whether it failed, the last 20, kept through a restart.
 - **The update clock tells the truth:** while an update runs, the time
   beside Pulling, Recreating or Checking health is that step's own, and it
   runs on the server's clock, so a desktop or phone whose clock is off no
