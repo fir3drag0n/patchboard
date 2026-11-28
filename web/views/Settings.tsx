@@ -8,11 +8,13 @@ import { CATEGORIES, INTEGRATIONS, type Integration } from '../../shared/integra
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ConnectOne, runningHere } from '../components/ConnectOne.tsx';
-import { sourceOf } from '../../shared/feeds.ts';
+import { PAGE_NAMES } from '../components/AppSheet.tsx';
+import { WIDGET_INFO } from '../../shared/board.ts';
+import { feedsOf, sourceOf } from '../../shared/feeds.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { land, useLanding } from '../lib/landing.ts';
 import type { CatalogAudit, SelfCheck } from '../../shared/types.ts';
-import { Section } from '../components/ui.tsx';
+import { opening, Section } from '../components/ui.tsx';
 import { IntegrationForm } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
 import { SignIn } from '../components/SignIn.tsx';
@@ -952,6 +954,29 @@ function Keys() {
   );
 }
 
+/**
+ * What a connection lights up, shown rather than told: the widgets and pages
+ * it fills, as the names you'll see them by. A service that feeds none of
+ * them (a way to be told, Docker itself) gets its description's opening.
+ */
+function WhatItLightsUp({ id, adds }: { id: string; adds: string }) {
+  const { widgets, pages } = feedsOf(id);
+  // A page and a widget by the same name (Downloads, Requests) are one label.
+  const names = [...new Set([...pages.map((p) => tr(PAGE_NAMES[p] ?? p)), ...widgets.map((w) => tr(WIDGET_INFO[w].name))])];
+  if (!names.length) return <>{opening(adds).first}</>;
+  const shown = names.slice(0, 5);
+  return (
+    <span className="int-feeds">
+      {shown.map((n) => (
+        <span key={n} className="quiet-tag">
+          {n}
+        </span>
+      ))}
+      {names.length > shown.length && <span className="int-feeds-more">+{names.length - shown.length}</span>}
+    </span>
+  );
+}
+
 /** The ways Patchboard tells you about trouble: listed under Alerts, beside the thresholds. */
 const NOTIFY = new Set(CATEGORIES.find(([name]) => name === 'Notifications')?.[1] ?? []);
 
@@ -1031,7 +1056,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
           {i.name} {which === 'services' && !st.on && here.has(sourceOf(i.id)) && <span className="quiet-tag">{tr('Running here')}</span>}
         </span>
         <span className="integration-adds">
-          <span className="integration-line" title={tr(i.adds)}>{foundIn(i.adds, tr(i.adds), find.trim().toLowerCase()) ?? tr(i.adds)}</span>
+          <span className="integration-line" title={tr(i.adds)}>{foundIn(i.adds, tr(i.adds), find.trim().toLowerCase()) ?? <WhatItLightsUp id={i.id} adds={tr(i.adds)} />}</span>
           {st.why ? <small>{st.why}</small> : !su && !st.on && i.where && <small>{i.where}</small>}
         </span>
         <span className="integration-end">

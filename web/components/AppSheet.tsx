@@ -15,10 +15,11 @@ import { integrationOf, isConnected } from '../lib/connect.ts';
 import { t, tx } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { IntegrationForm } from './IntegrationSetup.tsx';
+import { Brief } from './ui.tsx';
 
 const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
-const PAGE_NAMES: Record<string, string> = {
+export const PAGE_NAMES: Record<string, string> = {
   '/downloads': 'Downloads',
   '/library': 'Library',
   '/requests': 'Requests',
@@ -81,7 +82,7 @@ export function AppConnection({ startOpen = false, about = true, onChange, ...su
           {on ? t('Edit') : t('Connect')}
         </button>
       </p>
-      {about && !on && !open && <p className="settings-note">{t(integration.adds)}</p>}
+      {about && !on && !open && <Brief text={t(integration.adds)} />}
       {open && (
         <div className="integration-form">
           <IntegrationForm

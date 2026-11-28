@@ -7193,6 +7193,27 @@ a.date:hover {
   color: var(--ink-3);
 }
 
+/* More, at the end of a shortened description. */
+.brief-more {
+  font-size: inherit;
+}
+
+/* What a connection lights up: its widgets and pages as small labels, on one line. */
+.int-feeds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.int-feeds .quiet-tag {
+  margin-left: 0;
+}
+
+.int-feeds-more {
+  font: 500 12.5px/1.4 var(--f-mono);
+  color: var(--ink-3);
+}
+
 /* One line of what it adds while closed; open, all of it. */
 .integration:not(.is-open) .integration-line {
   display: -webkit-box;

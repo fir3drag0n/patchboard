@@ -1452,5 +1452,6 @@
  "Keep it on the version it runs: no update marks or alerts until you release it": "Le garder sur sa version actuelle : ni marque de mise à jour ni alerte jusqu'à ce que vous le libériez",
  "Release": "Libérer",
  "released the version hold on": "a levé le blocage de version de",
- "Updates": "Mises à jour"
+ "Updates": "Mises à jour",
+ "Less": "Moins"
 }

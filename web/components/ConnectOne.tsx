@@ -15,6 +15,7 @@ import { useModal } from '../lib/modal.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { appLike, ServiceSheet } from './ServiceSheet.tsx';
+import { opening } from './ui.tsx';
 
 /** The sources whose app runs in a container here, by the container's name. */
 export function runningHere(snap: Snapshot | null | undefined): Set<string> {
@@ -54,7 +55,7 @@ export function WhichOne({ list, running, onPick, onClose }: { list: Integration
             <li key={i.id}>
               <button type="button" onClick={() => onPick(i.id)}>
                 <strong>{i.name}</strong>
-                <span>{running.has(sourceOf(i.id)) ? t('Running here') : t(i.adds)}</span>
+                <span>{running.has(sourceOf(i.id)) ? t('Running here') : opening(t(i.adds)).first}</span>
               </button>
             </li>
           ))}

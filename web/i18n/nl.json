@@ -1452,5 +1452,6 @@
  "Keep it on the version it runs: no update marks or alerts until you release it": "Op de huidige versie houden: geen updatemarkeringen of meldingen tot je hem vrijgeeft",
  "Release": "Vrijgeven",
  "released the version hold on": "heeft de versievergrendeling opgeheven voor",
- "Updates": "Updates"
+ "Updates": "Updates",
+ "Less": "Minder"
 }

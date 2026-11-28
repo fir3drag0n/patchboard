@@ -2,58 +2,42 @@
 
 ## Unreleased
 
-- **Upcoming stays inside its days:** a day shows as many releases as fit
-  its box, measured instead of guessed, so a long title no longer pushes the
-  last one out of the box; the rest are behind "N more", which scrolls
-  inside the day.
-- **No more icon misses:** Weather, Wake-on-LAN, Tessie and BitAxe show their
-  lettered mark straight away instead of asking for an icon neither icon set
-  draws, and Speedtest Tracker gets its real icon. Stacks asks once which of
-  your own containers have an icon, so a custom app shows its letter without
-  a failed request for each.
-- **A tidier foot on a phone:** the board's Edit header, Add widget,
-  Arrange board and New board sit two by two under the version, instead of
-  three on a line and one left over.
-- **Each container remembers its updates:** its page lists when it was
-  updated or rolled back, from which image to which, how long it took and
-  whether it failed, the last 20, kept through a restart.
-- **The update clock tells the truth:** while an update runs, the time
-  beside Pulling, Recreating or Checking health is that step's own, and it
-  runs on the server's clock, so a desktop or phone whose clock is off no
-  longer shows 0:00 throughout. Each finished step shows how long it took.
-- **Hold a container at its version:** on a container with an update
-  waiting, Hold at this version keeps it where it is: no update mark, badge,
-  alert or summary line until you press Release. Updating it by hand still
-  works, and the audit log records who held it.
-- **A bad update undoes itself:** when an update's container doesn't come
-  back healthy and answering within two minutes, Patchboard puts the
-  previous image back on its own, and Changes says "rolled back on its own
-  after a failed update". `AUTO_ROLLBACK=0` leaves it for you instead.
-- **Recently added shows a show once:** when Plex lists new episodes under
-  the show with its year ("Victorious, 2010") and Jellyfin lists the same
-  ones as "38 new", they now merge into one poster that names both servers.
-  A film keeps its year, so two films of one name stay apart.
-- **Changes says it once:** the same thing happening to the same container
-  again (an app updated four times today) is one line with a count, and
-  something done on purpose reads "restarted by hand" instead of "restarted
-  from Patchboard", which read oddly on Patchboard's own row.
-- **A binge is one line:** Watched folds episodes of one show, watched one
-  after another by the same person, into "S01E06 to S01E12, 7 episodes",
-  so the list shows more than one show.
-- **Backups read as a sentence:** "today at 1:00 AM, took 2 min. 384
-  files, 17 GB." instead of "in 2 m. 384 files, 17G."
-- **Poster captions keep their size:** a long episode name under a poster
-  stops at two lines, so one title no longer stretches the whole row.
-- **Listening in its service's colors:** an audiobook's progress bar is
-  Audiobookshelf amber, as Right now already colors Plex, Jellyfin and the
-  rest.
-- **A public demo you can host:** `examples/public-demo.yml` runs demo mode
-  for anyone on the internet, with no Docker socket, a read-only
-  filesystem, dropped privileges and memory caps. Visitors can change
-  anything, and `DEMO_RESET_MINUTES` starts it over on a schedule so no
-  one sees another visitor's changes. In demo mode Patchboard never fetches
-  an icon address a visitor typed, and doesn't warn that it's open to the
-  internet, since it is on purpose.
+Updates you can trust and leave alone, media lists without repeats, and
+screens that skim.
+
+**Updates**
+
+- **A bad update undoes itself:** not healthy within two minutes, and the
+  previous image goes back on its own. `AUTO_ROLLBACK=0` turns this off.
+- **Hold at this version:** keeps a container where it is, with no update
+  marks or alerts, until you press Release.
+- **Update history:** each container lists its last 20 updates and
+  rollbacks, kept through a restart.
+- **An honest clock:** each step shows its own time on the server's clock,
+  so a device with the wrong time no longer shows 0:00.
+
+**Media**
+
+- **Recently added shows a show once,** even when Plex labels it "2010"
+  and Jellyfin "38 new".
+- **A binge is one line** in Watched: "S01E06 to S01E12, 7 episodes".
+- **Listening** colors its progress bars by service, like Right now.
+
+**Tidier screens**
+
+- **Connections show, not tell:** each row lists the widgets and pages it
+  fills, instead of a paragraph.
+- **Upcoming** keeps every release inside its day, with "N more" in the box.
+- **Changes** folds repeats into one line with a count; on-purpose actions
+  read "by hand".
+- **Poster captions** stop at two lines; **Backups** read "took 2 min,
+  17 GB".
+- **On a phone,** the board's foot actions sit two by two.
+- **No more failed icon lookups** for apps that have no icon.
+
+**A public demo you can host:** `examples/public-demo.yml` runs it with no
+Docker socket, a read-only filesystem, and a fresh start every 30 minutes
+(`DEMO_RESET_MINUTES`). It never fetches an address a visitor typed.
 
 ## 1.21.0 (2026-11-28)
 
