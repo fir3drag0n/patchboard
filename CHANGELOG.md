@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **No more icon misses:** Weather, Wake-on-LAN, Tessie and BitAxe show their
+  lettered mark straight away instead of asking for an icon neither icon set
+  draws, and Speedtest Tracker gets its real icon.
 - **A tidier foot on a phone:** the board's Edit header, Add widget,
   Arrange board and New board sit two by two under the version, instead of
   three on a line and one left over.
