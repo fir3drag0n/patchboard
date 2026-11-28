@@ -209,7 +209,9 @@ const queue: { j: Job; begin: () => Promise<void> }[] = [];
 
 function publicJob(j: UpdateJob): UpdateJob {
   const { id, container, kind, status, steps, log, startedAt, finishedAt, from, to, error, waitingFor } = j;
-  return { id, container, kind, status, steps, log, startedAt, finishedAt, from, to, error, waitingFor };
+  // A step that began with the job is timed from the job's start.
+  const timed = steps.map((s) => (s.status === 'running' && !s.startedAt ? { ...s, startedAt } : s));
+  return { id, container, kind, status, steps: timed, log, startedAt, finishedAt, from, to, error, waitingFor, serverNow: Date.now() };
 }
 
 /** An update for this container that is running or waiting, if there is one. */
@@ -248,6 +250,8 @@ function release(): void {
   next.j.waitingFor = undefined;
   next.j.startedAt = Date.now();
   next.j.steps[0].status = 'running';
+  // Its clock starts now, not when it joined the line.
+  next.j.steps[0].startedAt = next.j.startedAt;
   emit(next.j);
   // The rest of the line now waits for this one.
   for (const q of queue) {
@@ -283,6 +287,14 @@ function emit(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }): void {
 function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: string, status: UpdateStep['status'], note?: string): void {
   const s = j.steps.find((x) => x.key === key);
   if (s) {
+    // Each step keeps its own time, so the clock on screen is this step's, not the whole job's.
+    if (status === 'running' && s.status !== 'running') s.startedAt = Date.now();
+    if (status === 'running' && !s.startedAt) s.startedAt = Date.now();
+    if (status === 'done' || status === 'failed') {
+      // A step that began with the job (Pull) is timed from the job's start.
+      s.startedAt ??= j.startedAt;
+      s.endedAt = Date.now();
+    }
     s.status = status;
     if (note !== undefined) s.note = note;
   }

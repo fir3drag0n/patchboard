@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The update clock tells the truth:** while an update runs, the time
+  beside Pulling, Recreating or Checking health is that step's own, and it
+  runs on the server's clock, so a desktop or phone whose clock is off no
+  longer shows 0:00 throughout. Each finished step shows how long it took.
 - **Hold a container at its version:** on a container with an update
   waiting, Hold at this version keeps it where it is: no update mark, badge,
   alert or summary line until you press Release. Updating it by hand still

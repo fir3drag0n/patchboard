@@ -346,3 +346,15 @@ test('what changed: release notes for a version, commits for edge and dev', () =
   assert.equal(changesLink('ghcr.io/sourpatchdad/patchboard:dev'), 'https://github.com/sourpatchdad/patchboard/commits/dev');
   assert.equal(changesLink('sourpatchdad/patchboard:latest'), undefined, 'Docker Hub has no release page to point at');
 });
+
+test("each step keeps its own time on the server's clock, so the browser's clock can be off", async () => {
+  const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  assert.equal(j.status, 'done', j.error ?? '');
+  for (const s of j.steps.filter((x) => x.status === 'done')) {
+    assert.ok(s.startedAt && s.endedAt && s.endedAt >= s.startedAt, `${s.key} has its own start and end`);
+  }
+  const pull = j.steps.find((s) => s.key === 'pull')!;
+  const healthy = j.steps.find((s) => s.key === 'healthy')!;
+  assert.ok(healthy.startedAt! >= pull.endedAt!, 'a later step starts its clock after the one before ends');
+  assert.ok(typeof j.serverNow === 'number' && Math.abs(j.serverNow - Date.now()) < 5000, 'every copy says what time the server has');
+});

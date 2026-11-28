@@ -10559,6 +10559,13 @@ html[data-eink] .car-callout.is-soft .car-num {
   color: var(--ink-3);
 }
 
+/* How long a finished update step took. */
+.update-took {
+  margin-left: 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
 /* Changes: how many times the same thing happened, quieter than what happened. */
 .change-times {
   color: var(--ink-3);

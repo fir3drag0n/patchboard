@@ -5,7 +5,7 @@
 // one line after you dismiss the panel.
 
 import { HoldButton } from './Hold.tsx';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 
 /** What an update brings: loaded only for a container with one waiting. */
 const UpdateNotes = lazy(() => import('./UpdateNotes.tsx'));
@@ -184,17 +184,27 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
 const SHORT: Record<string, string> = { pull: msg('Pulling'), recreate: msg('Recreating'), healthy: msg('Checking health'), tag: msg('Rolling back') };
 
 /** Where a job is, in words: what it waits for, or its step with a running clock. */
+/** 0:42, 12:05: a step's time as the clock shows it. */
+const clock = (ms: number) => {
+  const secs = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+};
+
 export function JobProgress({ job }: { job: UpdateJob }) {
   const now = useNow(1000);
   if (job.status === 'queued') return <>{job.waitingFor ? tr('Waiting for {name} to finish', { name: job.waitingFor }) : tr('Waiting its turn')}</>;
+  // How far this browser's clock is from the server's, measured each time the job arrives:
+  // a desktop or phone a minute off can't freeze the clock at 0:00 or run it ahead.
+  const skew = useMemo(() => (job.serverNow ? job.serverNow - Date.now() : 0), [job.serverNow]);
   const at = job.steps.findIndex((s) => s.status === 'running');
   const step = job.steps[at];
   const label = step ? tr(SHORT[step.key] ?? step.label) : tr('Updating');
-  const secs = Math.max(0, Math.floor((now - job.startedAt) / 1000));
+  // This step's time, not the whole job's: Recreating starts at 0:00.
+  const secs = Math.max(0, Math.floor((now + skew - (step?.startedAt ?? job.startedAt)) / 1000));
   return (
     <>
       <span title={step ? tr('{step}, {n} of {total}', { step: tr(step.label), n: at + 1, total: job.steps.length }) : undefined}>{label}</span>{' '}
-      <span className="mono">{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</span>
+      <span className="mono">{clock(secs * 1000)}</span>
     </>
   );
 }
@@ -270,6 +280,7 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
               {MARK[s.status]}
             </span>
             <span className="update-label">{s.label}</span>
+            {s.startedAt && s.endedAt && <span className="update-took mono">{clock(s.endedAt - s.startedAt)}</span>}
             {s.note && <span className="update-note-text">{s.note}</span>}
           </li>
         ))}

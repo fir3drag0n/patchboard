@@ -229,6 +229,9 @@ export interface UpdateStep {
   label: string;
   status: 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
   note?: string;
+  /** When this step began and ended, by the server's clock. */
+  startedAt?: number;
+  endedAt?: number;
 }
 
 /** A pull-and-recreate (or rollback) run, streamed to the container page. */
@@ -242,6 +245,8 @@ export interface UpdateJob {
   waitingFor?: string;
   steps: UpdateStep[];
   log: string[];
+  /** The server's clock when this copy was sent: the browser times steps against it, so its own clock can be off. */
+  serverNow?: number;
   startedAt: number;
   finishedAt?: number;
   /** Short image ids before and after. */
