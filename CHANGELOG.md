@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Faster CI:** the fit check runs as eight parallel jobs, one per screen
+  size and look, and waits for each page to settle instead of a fixed time.
+
 ## 1.22.0 (2026-11-29)
 
 Updates you can trust and leave alone, media lists without repeats, and
