@@ -1453,5 +1453,6 @@
  "Release": "Sblocca",
  "released the version hold on": "ha tolto il blocco di versione di",
  "Updates": "Aggiornamenti",
- "Less": "Meno"
+ "Less": "Meno",
+ "{name} reported a failure": "{name} ha segnalato un errore"
 }

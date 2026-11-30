@@ -1453,5 +1453,6 @@
  "Release": "Liberar",
  "released the version hold on": "quitó la retención de versión de",
  "Updates": "Actualizaciones",
- "Less": "Menos"
+ "Less": "Menos",
+ "{name} reported a failure": "{name} ha informado de un fallo"
 }

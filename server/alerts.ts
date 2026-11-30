@@ -237,7 +237,11 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
         id: src === 'uptimekuma' ? `kuma-${m.id}` : String(m.id),
         subject: m.name,
         level: 'critical',
-        ...(job ? say('{name} missed its check-in', { name: m.name }) : say('{name} is down', { name: m.name })),
+        ...(job && m.reported
+          ? say('{name} reported a failure', { name: m.name })
+          : job
+            ? say('{name} missed its check-in', { name: m.name })
+            : say('{name} is down', { name: m.name })),
         detail: `${m.msg && !job ? `${m.msg.replace(/\.$/, '')}. ` : ''}Seen by ${label}.`,
         since: m.since,
         href: mon!.link,

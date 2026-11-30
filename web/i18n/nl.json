@@ -1453,5 +1453,6 @@
  "Release": "Vrijgeven",
  "released the version hold on": "heeft de versievergrendeling opgeheven voor",
  "Updates": "Updates",
- "Less": "Minder"
+ "Less": "Minder",
+ "{name} reported a failure": "{name} heeft een fout gemeld"
 }

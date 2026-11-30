@@ -45,6 +45,21 @@ test('Healthchecks: late is pending, paused is maintenance, down is down', () =>
   assert.equal(m[0].id, 'hc-a1');
 });
 
+test('Healthchecks: a job that pinged /fail on time reported a failure; a quiet one missed its check-in', () => {
+  const now = Date.parse('2026-11-29T20:00:00Z');
+  const [failed, quiet] = fromHealthchecks(
+    [
+      { name: 'container-health', status: 'down', last_ping: '2026-11-29T19:53:00Z', next_ping: '2026-11-29T20:03:00Z', grace: 1200, unique_key: 'f' },
+      { name: 'Backups', status: 'down', last_ping: '2026-11-28T02:15:00Z', next_ping: '2026-11-29T02:15:00Z', grace: 3600, unique_key: 'q' },
+    ],
+    now,
+  );
+  assert.equal(failed.reported, true);
+  assert.equal(quiet.reported, undefined);
+  const alerts = computeAlerts(sources({ healthchecks: { link: 'https://healthchecks.io', monitors: [failed, quiet] } }), catalog);
+  assert.deepEqual(alerts.map((a) => a.title), ['container-health reported a failure', 'Backups missed its check-in']);
+});
+
 test('Monitors from Gatus and Healthchecks raise their own alerts; late jobs stay quiet', () => {
   const alerts = computeAlerts(
     sources({

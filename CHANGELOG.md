@@ -23,6 +23,11 @@ screens that skim.
 - **A binge is one line** in Watched: "S01E06 to S01E12, 7 episodes".
 - **Listening** colors its progress bars by service, like Right now.
 
+**Alerts**
+
+- **A failed job says it failed:** a Healthchecks job that pinged `/fail`
+  reads "reported a failure", not "missed its check-in".
+
 **Tidier screens**
 
 - **Connections show, not tell:** each row lists the widgets and pages it

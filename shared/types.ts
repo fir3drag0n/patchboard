@@ -1060,6 +1060,8 @@ export interface KumaMonitor {
   since?: number;
   /** Kuma's message for the last beat, when it isn't up. */
   msg?: string;
+  /** A job that checked in on time and said it failed, rather than one that went quiet. */
+  reported?: boolean;
   /** The last beats, oldest first. */
   beats: Exclude<KumaState, 'unknown'>[];
 }
