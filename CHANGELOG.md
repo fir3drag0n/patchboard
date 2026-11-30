@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.22.0 (2026-11-29)
 
 Updates you can trust and leave alone, media lists without repeats, and
 screens that skim.
