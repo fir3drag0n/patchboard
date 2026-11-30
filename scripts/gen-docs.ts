@@ -4,21 +4,43 @@
 // fails if anything is out of date.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { INTEGRATIONS } from '../shared/integrations.ts';
+import { CATEGORIES, INTEGRATIONS } from '../shared/integrations.ts';
 import { PRESETS } from '../shared/presets.ts';
 
 const check = process.argv.includes('--check');
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const code = (vars: string[]) => vars.map((v) => `\`${v}\``).join(', ');
 
+// A description's opening, as the app shows it before More (web/components/ui.tsx):
+// one sentence, or two when the first is a word or two. The rest is in the app.
+const opening = (text: string) => {
+  const parts = text.split(/(?<=[.!?])\s+/);
+  return parts.slice(0, parts[0].length < 24 && parts.length > 2 ? 2 : 1).join(' ');
+};
+const byId = new Map(INTEGRATIONS.map((i) => [i.id, i]));
+const listed = CATEGORIES.flatMap(([, ids]) => ids);
+const unlisted = INTEGRATIONS.filter((i) => !listed.includes(i.id)).map((i) => i.id);
+if (unlisted.length || listed.some((id) => !byId.has(id))) throw new Error(`CATEGORIES and INTEGRATIONS disagree: ${unlisted.join(', ')}`);
+const anchor = (name: string) => name.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ /g, '-');
+
 const integrations = [
-  '| Integration | What it adds | Turn on with | Where to find it |',
-  '|---|---|---|---|',
-  ...INTEGRATIONS.map((i) => {
-    const vars = [i.env.length ? code(i.env) : 'nothing to set', i.optional?.length ? `optional ${code(i.optional)}` : ''].filter(Boolean).join('; ');
-    return `| **${cell(i.name)}** | ${cell(i.adds)} | ${vars} | ${cell(i.where ?? '')} |`;
-  }),
-].join('\n');
+  CATEGORIES.map(([cat, ids]) => `[${cat}](#${anchor(cat)}) (${ids.length})`).join(' · '),
+  ...CATEGORIES.map(([cat, ids]) =>
+    [
+      `### ${cat}`,
+      '',
+      '| | What it adds | Turn on with | Where to find it |',
+      '|---|---|---|---|',
+      ...ids
+        .map((id) => byId.get(id)!)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((i) => {
+          const vars = [i.env.length ? code(i.env) : 'nothing to set', i.optional?.length ? `optional ${code(i.optional)}` : ''].filter(Boolean).join('; ');
+          return `| **${cell(i.name)}** | ${cell(opening(i.adds))} | ${vars} | ${cell(i.where ?? '')} |`;
+        }),
+    ].join('\n'),
+  ),
+].join('\n\n');
 
 const presets = [
   '| App | Numbers you can show | Key |',

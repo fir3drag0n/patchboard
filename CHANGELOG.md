@@ -39,6 +39,8 @@ screens that skim.
   17 GB".
 - **On a phone,** the board's foot actions sit two by two.
 - **No more failed icon lookups** for apps that have no icon.
+- **Docs that skim:** INTEGRATIONS.md groups connections the way Settings
+  does, one line each; CONFIGURATION.md is a third shorter.
 
 **A public demo you can host:** `examples/public-demo.yml` runs it with no
 Docker socket, a read-only filesystem, and a fresh start every 30 minutes
