@@ -5,7 +5,10 @@
 // one line after you dismiss the panel.
 
 import { HoldButton } from './Hold.tsx';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+
+/** What an update brings: loaded only for a container with one waiting. */
+const UpdateNotes = lazy(() => import('./UpdateNotes.tsx'));
 import { Link } from 'react-router-dom';
 import type { UpdateJob } from '../../shared/types.ts';
 import { agoLong, duration } from '../lib/format.ts';
@@ -129,9 +132,23 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
   const now = useNow(60_000);
   const u = snap?.updates[name];
   const ro = !!snap?.readOnly;
+  const hold = (on: boolean) => void fetch(`/api/updates/${encodeURIComponent(name)}/hold`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'content-type': 'application/json' }, body: JSON.stringify({ on }) });
+  // Held: say so, so a quiet container is never a mystery.
+  if (snap?.held?.includes(name))
+    return (
+      <p className="update-notice">
+        {tr('Held at this version: its updates stay quiet.')}
+        {!ro && (
+          <button type="button" className="text-button" onClick={() => hold(false)}>
+            {tr('Release')}
+          </button>
+        )}
+      </p>
+    );
   if (stale) return <p className="update-notice">{tr('A newer copy is downloaded and this container still runs the old one.')}{!ro && ` ${tr('Update switches it over.')}`}</p>;
   if (!u) return null;
   return (
+    <>
     <p className="update-notice">
       {tr('Update available, found {when}.', { when: agoLong(u.at, now) })}
       {u.link && u.link !== '#' && (
@@ -150,7 +167,16 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
           {tr('Dismiss')}
         </button>
       )}
+      {!ro && !busy && (
+        <button type="button" className="text-button" title={tr('Keep it on the version it runs: no update marks or alerts until you release it')} onClick={() => hold(true)}>
+          {tr('Hold at this version')}
+        </button>
+      )}
     </p>
+    <Suspense fallback={null}>
+      <UpdateNotes name={name} />
+    </Suspense>
+    </>
   );
 }
 
@@ -158,17 +184,27 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
 const SHORT: Record<string, string> = { pull: msg('Pulling'), recreate: msg('Recreating'), healthy: msg('Checking health'), tag: msg('Rolling back') };
 
 /** Where a job is, in words: what it waits for, or its step with a running clock. */
+/** 0:42, 12:05: a step's time as the clock shows it. */
+const clock = (ms: number) => {
+  const secs = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+};
+
 export function JobProgress({ job }: { job: UpdateJob }) {
   const now = useNow(1000);
   if (job.status === 'queued') return <>{job.waitingFor ? tr('Waiting for {name} to finish', { name: job.waitingFor }) : tr('Waiting its turn')}</>;
+  // How far this browser's clock is from the server's, measured each time the job arrives:
+  // a desktop or phone a minute off can't freeze the clock at 0:00 or run it ahead.
+  const skew = useMemo(() => (job.serverNow ? job.serverNow - Date.now() : 0), [job.serverNow]);
   const at = job.steps.findIndex((s) => s.status === 'running');
   const step = job.steps[at];
   const label = step ? tr(SHORT[step.key] ?? step.label) : tr('Updating');
-  const secs = Math.max(0, Math.floor((now - job.startedAt) / 1000));
+  // This step's time, not the whole job's: Recreating starts at 0:00.
+  const secs = Math.max(0, Math.floor((now + skew - (step?.startedAt ?? job.startedAt)) / 1000));
   return (
     <>
       <span title={step ? tr('{step}, {n} of {total}', { step: tr(step.label), n: at + 1, total: job.steps.length }) : undefined}>{label}</span>{' '}
-      <span className="mono">{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</span>
+      <span className="mono">{clock(secs * 1000)}</span>
     </>
   );
 }
@@ -244,6 +280,7 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
               {MARK[s.status]}
             </span>
             <span className="update-label">{s.label}</span>
+            {s.startedAt && s.endedAt && <span className="update-took mono">{clock(s.endedAt - s.startedAt)}</span>}
             {s.note && <span className="update-note-text">{s.note}</span>}
           </li>
         ))}
@@ -315,6 +352,9 @@ export function SelfUpdate({ name, waiting }: { name: string; waiting: boolean }
       </span>
     );
   if (j && active(j)) return <span role="status"><JobProgress job={j} /></span>;
+  // A newer image marked after the last job ended outdates that job's result.
+  const markedAt = snap?.updates[name]?.at ?? 0;
+  if (j?.finishedAt && markedAt > j.finishedAt) return <UpdateButton name={name} busy={false} waiting={waiting} onStart={() => void u.start()} />;
   if (j?.status === 'done' && j.to && j.from !== j.to) return <span>Updated.</span>;
   if (j?.status === 'failed') return <Link to={`/c/${encodeURIComponent(name)}`} className="crit-text">{tr('Update failed. Open it')}</Link>;
   if (j?.status === 'done' && j.steps.find((s) => s.key === 'pull')?.note === 'Already the newest image') return <span>{tr('Already the newest image.')}</span>;

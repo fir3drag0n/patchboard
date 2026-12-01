@@ -229,6 +229,21 @@ export interface UpdateStep {
   label: string;
   status: 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
   note?: string;
+  /** When this step began and ended, by the server's clock. */
+  startedAt?: number;
+  endedAt?: number;
+}
+
+/** One finished update or rollback, in a container's history. */
+export interface UpdateRecord {
+  at: number;
+  kind: 'update' | 'rollback' | 'auto-rollback';
+  status: 'done' | 'failed';
+  /** Short image ids, before and after. */
+  from?: string;
+  to?: string;
+  tookMs?: number;
+  error?: string;
 }
 
 /** A pull-and-recreate (or rollback) run, streamed to the container page. */
@@ -242,6 +257,8 @@ export interface UpdateJob {
   waitingFor?: string;
   steps: UpdateStep[];
   log: string[];
+  /** The server's clock when this copy was sent: the browser times steps against it, so its own clock can be off. */
+  serverNow?: number;
   startedAt: number;
   finishedAt?: number;
   /** Short image ids before and after. */
@@ -268,6 +285,10 @@ export interface ContainerDetail {
   healthLog: { at: number; exitCode: number; output: string }[];
   project?: string;
   service?: string;
+  /** The image's org.opencontainers.image.source label: where it was built from. */
+  source?: string;
+  /** The image's org.opencontainers.image.version label: the version it runs. */
+  version?: string;
   workingDir?: string;
   ports: { container: string; host: string | null }[];
   mounts: { source: string; target: string; rw: boolean; type: string }[];
@@ -381,7 +402,7 @@ export interface WeatherData {
   cloudNow?: number;
   /** hPa, at sea level. */
   pressureNow?: number;
-  /** The forecast point, to two decimals, and its height in metres. */
+  /** The forecast point, to two decimals, and its height in meters. */
   lat?: number;
   lon?: number;
   elevation?: number;
@@ -704,6 +725,17 @@ export interface FeedItem {
 }
 
 /** A GitHub project's newest release. */
+/** One release of an image's project, for what an update brings. */
+export interface ReleaseNote {
+  version: string;
+  name?: string;
+  at: number;
+  url: string;
+  /** Markdown, capped; the browser sanitizes it before drawing. */
+  body: string;
+  prerelease: boolean;
+}
+
 export interface ReleaseInfo {
   repo: string;
   version: string;
@@ -852,6 +884,8 @@ export interface Car {
   tires?: Record<TirePos, number>;
   /** "Model 3", from the car's own configuration. */
   model?: string;
+  /** The built-in drawing to show (shared/car-art.ts): the one picked in TESSIE_CAR, else matched by model. None draws the outline. */
+  art?: string;
   /** Tesla's trim badge, e.g. "50" or "74d". */
   trim?: string;
   /** Charge that can be used now, which reads lower than `battery` in the cold. */
@@ -1026,6 +1060,8 @@ export interface KumaMonitor {
   since?: number;
   /** Kuma's message for the last beat, when it isn't up. */
   msg?: string;
+  /** A job that checked in on time and said it failed, rather than one that went quiet. */
+  reported?: boolean;
   /** The last beats, oldest first. */
   beats: Exclude<KumaState, 'unknown'>[];
 }
@@ -1557,7 +1593,7 @@ export interface FrigateEvent {
   camera: string;
   /** What Frigate saw: person, car, dog. */
   label: string;
-  /** A face or plate Frigate recognised. */
+  /** A face or plate Frigate recognized. */
   name?: string;
   at: number;
   /** Confidence, 0 to 100. */
@@ -1659,6 +1695,8 @@ export interface Snapshot {
   links: Links;
   /** Container name -> pending image update. */
   updates: Record<string, ImageUpdate>;
+  /** Containers held at the version they run: their updates stay quiet. */
+  held?: string[];
   /** READ_ONLY=1, or a household device: the UI hides every control that changes something. */
   readOnly: boolean;
   /** Stopped containers left out of Needs attention until they run again. */
@@ -1692,7 +1730,7 @@ export type ServerEvent =
   | { type: 'sources'; sources: Snapshot['sources'] }
   | { type: 'alerts'; alerts: Alert[]; ignored?: string[]; ignoredAlerts?: string[] }
   | { type: 'changes'; changes: ChangeEvent[] }
-  | { type: 'updates'; updates: Record<string, ImageUpdate> }
+  | { type: 'updates'; updates: Record<string, ImageUpdate>; held?: string[] }
   | { type: 'catalog'; catalog: Catalog }
   | { type: 'pages'; pages: import('./pages.ts').Pages }
   | { type: 'brand'; brand: Brand }

@@ -12,7 +12,7 @@ import { iconFor, integrationOf, isConnected } from '../lib/connect.ts';
 import { t } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { AppConnection, PrinterHint, ShowsUpIn } from './AppSheet.tsx';
-import { Icon, Section } from './ui.tsx';
+import { Brief, Icon, Section } from './ui.tsx';
 
 /** Ways to be told about trouble, not apps: they belong with Alerts. */
 const NOT_APPS = new Set(CATEGORIES.find(([name]) => name === 'Notifications')?.[1] ?? []);
@@ -73,7 +73,7 @@ export function ServiceSheet({ id, connect, feeds = true, onSaved, onClose }: { 
             {t('Close')}
           </button>
         </header>
-        <p className="settings-note">{t(integration.adds)}</p>
+        <Brief text={t(integration.adds)} />
         <div className="ws-form">
           <AppConnection integration={integration} startOpen={connect} about={false} onChange={() => onSaved?.()} />
           {feeds ? <ShowsUpIn integration={integration} /> : integration.id === 'homeassistant' && <PrinterHint />}

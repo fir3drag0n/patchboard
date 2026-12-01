@@ -360,7 +360,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   recent: { name: 'Recently added', about: 'New arrivals on Plex, Jellyfin and Emby, as posters, each once. A wide screen shows the posters that fit one row. Each opens its own page in Plex, Jellyfin or Emby.', size: 'xl', sizes: ['l', 'w', 'xl'], removable: true, multiple: false, options: { limit: [24, 2, 30] } },
   nextup: { name: 'Next up', about: 'The next episode of each show you are watching on Jellyfin or Emby.', size: 'w', sizes: ['l', 'w', 'xl'], removable: true, multiple: false, options: { limit: [8, 2, 24] } },
   homeassistant: { name: 'Home Assistant', about: 'Lights, switches, sensors and scenes you pick. Tap to toggle a light or run a scene.', size: 'm', sizes: ANY, removable: true, multiple: true, options: {} },
-  car: { name: 'Car', about: 'Your Tesla through Tessie: battery, range, charging, climate, locks and the tires on a picture of the car.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { styles: [['', 'Everything, with the week'], ['dashboard', 'Dashboard: the car large']] } },
+  car: { name: 'Car', about: 'Your Tesla through Tessie: battery, range, charging, climate, locks and the tires on a drawing of your model.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { styles: [['', 'Everything, with the week'], ['dashboard', 'Dashboard: the car large']] } },
   printer: { name: '3D printer', about: "Your Bambu Lab printer through Home Assistant: the print, how far along, when it's done, the filament loaded, and any error in the printer's words.", size: 'm', sizes: ANY, removable: true, multiple: false, options: {} },
   uptime: { name: 'Uptime', about: 'Uptime Kuma, Gatus and Healthchecks.io: problems first, with recent checks and uptime.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 2, 40] } },
   dns: { name: 'Ad blocking', about: 'Pi-hole or AdGuard Home: what it blocked today, and Pause for 5, 30 or 60 minutes.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
@@ -423,7 +423,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   rooms: { name: 'Rooms', about: "Each room's temperature from Home Assistant, with a strip of its last day.", size: 'm', sizes: ANY, removable: true, multiple: true, options: {} },
   chores: { name: 'Chores', about: "Things done every so often, like watering the plants or changing a filter: the days since each was last done, and Done to start the count again, from any screen, wall tablets too.", size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [choresField] } },
   countdown: { name: 'Countdown', about: 'Days until the dates you name: a trip, a birthday, the holidays. A date without a year comes around every year.', size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [eventsField] } },
-  rss: { name: 'Feeds', about: 'The newest posts from any RSS or Atom feeds you list, no reader app needed. Patchboard fetches them every 15 minutes.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 2, 30], fields: [feedsField] } },
+  rss: { name: 'RSS feeds', about: 'The newest posts from any RSS or Atom feeds you list, no reader app needed. Patchboard fetches them every 15 minutes.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 2, 30], fields: [feedsField] } },
   releases: { name: 'Releases', about: "The newest release of the GitHub projects you follow, such as the apps you run, checked every hour.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 20], fields: [reposField] } },
   cameras: { name: 'Cameras', about: "Frigate: each camera's newest frame, refreshed every 5 seconds while on screen (tap one to watch it live), and what the cameras that detect saw today. Anyone who can open this board sees the pictures.", size: 'w', sizes: ANY, removable: true, multiple: true, options: { limit: [6, 1, 20], styles: [['', 'Frames and today'], ['big', 'Large frames']], fields: [camerasField] } },
   watched: { name: 'Watched', about: 'What was played lately on Plex, Jellyfin and Emby, newest first, with who watched and when. Each opens in its app.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 2, 15] } },
@@ -679,7 +679,7 @@ export const STARTERS: { id: string; name: string; about: string; board: Board; 
   {
     id: 'wall-car',
     name: 'Wall: car',
-    about: 'The car large with its four tires, beside the battery, range, charging, temperatures and locks. Add pictures of your car from the widget.',
+    about: 'The car large with its four tires, beside the battery, range, charging, temperatures and locks, on a drawing of your model. Drawing on the Tessie connection picks another.',
     wall: true,
     board: {
       version: 1,

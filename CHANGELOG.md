@@ -1,10 +1,166 @@
 # Changelog
 
-## Unreleased
+## 1.22.0 (2026-11-29)
 
+Updates you can trust and leave alone, media lists without repeats, and
+screens that skim.
+
+**Updates**
+
+- **A bad update undoes itself:** not healthy within two minutes, and the
+  previous image goes back on its own. `AUTO_ROLLBACK=0` turns this off.
+- **Hold at this version:** keeps a container where it is, with no update
+  marks or alerts, until you press Release.
+- **Update history:** each container lists its last 20 updates and
+  rollbacks, kept through a restart.
+- **An honest clock:** each step shows its own time on the server's clock,
+  so a device with the wrong time no longer shows 0:00.
+
+**Media**
+
+- **Recently added shows a show once,** even when Plex labels it "2010"
+  and Jellyfin "38 new".
+- **A binge is one line** in Watched: "S01E06 to S01E12, 7 episodes".
+- **Listening** colors its progress bars by service, like Right now.
+
+**Alerts**
+
+- **A failed job says it failed:** a Healthchecks job that pinged `/fail`
+  reads "reported a failure", not "missed its check-in".
+
+**Tidier screens**
+
+- **Connections show, not tell:** each row lists the widgets and pages it
+  fills, instead of a paragraph.
+- **Upcoming** keeps every release inside its day, with "N more" in the box.
+- **Changes** folds repeats into one line with a count; on-purpose actions
+  read "by hand".
+- **Poster captions** stop at two lines; **Backups** read "took 2 min,
+  17 GB".
+- **On a phone,** the board's foot actions sit two by two.
+- **No more failed icon lookups** for apps that have no icon.
+- **Docs that skim:** INTEGRATIONS.md groups connections the way Settings
+  does, one line each; CONFIGURATION.md is a third shorter.
+
+**A public demo you can host:** `examples/public-demo.yml` runs it with no
+Docker socket, a read-only filesystem, and a fresh start every 30 minutes
+(`DEMO_RESET_MINUTES`). It never fetches an address a visitor typed.
+
+## 1.21.0 (2026-11-28)
+
+Setting Patchboard up now shows you what you get before you get it, and
+does most of the connecting for you. Updates say what they bring, and a
+weekly summary tells you how the server did.
+
+- **Add widget shows you the widget:** every widget appears as it will on
+  your board, live, in five groups you can search. One whose app isn't
+  connected shows made-up data marked Sample, and says what it needs. Pick
+  one and it opens large: choose its width and the preview follows, set
+  its options beside it, and Add to Home. If it needs an app, Connect sits
+  first, and Add turns on once it's connected. Add widget is also at
+  the foot of every board now, so adding one no longer means arranging
+  first. Clocks, Countdown, Markets, RSS feeds and Releases show sample
+  entries until you type your own; nothing sample is saved.
+- **Connect for me:** Sonarr, Radarr, Lidarr, Readarr and Prowlarr running
+  here connect with one press. Patchboard reads the key from the app's own
+  settings through Docker, tests it, and saves it encrypted; the key never
+  reaches a browser, and the audit log records who did it and from which
+  container. A socket proxy needs `ARCHIVE=1` for this; without it you
+  paste the key as before.
+- **It knows what you run:** connecting an app Patchboard already found in
+  Docker starts with its address filled in, and says so, so you paste
+  only the key. Settings, Connections opens on Running here when any app
+  runs here unconnected: the whole server, one key each, on one page. A
+  widget waiting on an app that is running says so by name, and its
+  Connect opens that app.
+- **Every connection in one list:** Settings, Connections, All connections
+  lists every service Patchboard can connect, each set up in place, one
+  line each, where it used to list a few and send you to Apps for the rest.
+  A field's variable name shows when you point at it, not under it. A
+  link to one (an alert, a widget) opens its row there. Discord, email,
+  ntfy and the other ways to be told about trouble moved to Alerts, as
+  Where alerts go, first on that tab; thresholds show only for what you
+  have, so no tire pressures without a car. Home's "Can't see Docker." leads
+  to Docker's connection.
+- **What an update brings:** a container with an update waiting lists the
+  releases since the version it runs, read from its image's source on
+  GitHub, with Security fix or Breaking change marked up front.
+- **A weekly summary:** turn it on in Settings, Alerts and it lands where
+  your alerts do on the day and hour you pick: what needs you, what
+  updated, what went down by itself, what waits, and how storage moved.
+  The preview shows what it would say now, and Send one now tries it.
+- **A widget says what it's waiting for:** a widget on a board whose app
+  isn't connected used to draw nothing, so a new Home looked half empty.
+  It now shows its name, which apps it needs, and Connect. Household
+  screens keep it hidden, since they can't connect anything.
+- **A new board says where to start:** a board with nothing to show yet
+  has Add widget, Add an app and Connections where its widgets would be,
+  and it goes away once anything shows. The gallery's Notes, Links and
+  Chores show sample content instead of their empty state, and a sample
+  preview leaves out setup hints.
+- **Widget settings show the widget:** a widget's settings open beside a
+  large preview of it, so a change shows before you keep it, and Cancel
+  puts it back as it was. A Container widget picks its container in the
+  same place.
+- **A widget on your home screen:** open one widget on its own and Add to
+  Home Screen installs it under its own name, opening straight to it.
+- **Connect one goes somewhere:** an empty Downloads, Library, Media,
+  Requests or Ad blocking page used to send you to a Settings list those
+  apps aren't on. Connect one now asks which one you run, with the ones
+  running here first, and opens its connection in place. Home's "Can't
+  reach" line opens the one connection it means, TrueNAS's note opens
+  TrueNAS, and the Wake widget and Trakt's sign-in offer to set themselves
+  up instead of naming a variable.
+- **Add an app adds apps:** Weather, Calendar, Trakt, Books, Wake-on-LAN and
+  Other Docker hosts have nothing to open, so they're no longer offered as
+  apps. Connect them from their widget or from Settings, Connections.
+- **Updating Patchboard says one thing at a time:** Settings could show
+  "A newer image is out" next to "Already the newest image", the result of
+  an earlier Update. A newer image that comes out after that brings back
+  the Update button. Check now also clears the mark when you already run
+  the newest image, and an image an Update proved current is not flagged
+  again an hour later.
+- **The car draws itself:** the Car widget no longer asks you to upload
+  pictures. Patchboard ships the drawings (Model 3, 2017 to 2023, and
+  Model Y, 2020 to 2024, so far) with the tires and charge port already
+  placed, and picks the one for the model Tessie reports. Choose a different one, or a plain
+  outline, with Drawing on the Tessie connection in Settings
+  (`TESSIE_CAR`). Pictures you uploaded before are no longer used; you can
+  delete them from the data folder's `icons`.
+- **The car shows while it sleeps:** on a phone the Car widget drew no
+  car at all whenever Tessie had no tire pressures, which a sleeping car
+  often sends. The car is drawn either way now, with the figures when
+  there are readings.
+- **The car on a phone:** the drawing is line art on a clear background,
+  so it sits on the card without a white box or halo in light or dark. The
+  car takes more of the width, each tire's position sits under its figure,
+  and the arrows are gone: swipe to turn the car, or tap one of the dots
+  under it. The unit shows once at the end of that row.
+- **Every tire where it is:** each view marks all four tires, and a tire
+  a view hides is listed beside the one it shares an axle with. The front
+  view puts the car's left on your right, the top view runs the driver side
+  along the bottom, and the leaders land on the hubs. The top view keeps
+  both mirrors, and the stray guide lines by the mirrors are gone.
+- **The drawing sheet's height:** the arrow that turns the car to the next
+  view sits past the height figure instead of over it.
+- **Adding a car's drawing:** `npm run car-art -- scripts/car-art/<id>.json`
+  cuts a spec sheet and three-quarter renders into the widget's
+  transparent views and prints the entry for `shared/car-art.ts`. The
+  Model 3's spec is the example.
 - **The car with a TV remote:** closing a part or a detail sheet marks
   the panel you opened it from again, so the next press carries on from
   there instead of starting over at the top.
+- **Safer Releases widget:** a repository name has to be a GitHub
+  owner/name before it reaches the request, so a saved board can't steer
+  the server to another address.
+- **One name for each thing:** the RSS widget is RSS feeds, so it no
+  longer shares a name with Reading. Restore a setup file is one action in
+  first run and in Settings. Help says connecting your apps, and the rest
+  of the app says connection where it said integration.
+- **Code scanning:** the check that sends a magnet link or `.torrent` to a
+  torrent client, the demo's rule for which files start skipped, and the
+  Pi-hole test's fake server now read in a way CodeQL can follow. Nothing
+  behaves differently.
 
 ## 1.20.0 (2026-11-24)
 
@@ -25,7 +181,7 @@
   Fire TV draws its microphone indicator.
 - **Cameras from a TV remote:** on a wall screen, up and down mark a
   camera, the arrows move between them without turning the page, and the
-  centre button opens it live. Back, or an arrow past the last camera,
+  center button opens it live. Back, or an arrow past the last camera,
   lets go, so left and right turn the page again. In the live view, the
   arrows or the new previous and next buttons go camera to camera, and
   Back closes it.
@@ -40,7 +196,7 @@
   style turns the card into a drawing sheet for a wall screen, a TV or an
   e-ink frame.
   - **The sheet:** front, rear and top views across the top, the side view
-    in the middle with its real dimensions in millimetres, live charge,
+    in the middle with its real dimensions in millimeters, live charge,
     range, power and temperatures beside it, and panels for status,
     charging, range by charge and the four tires. The title block gives the
     odometer, and a callout at the charge port gives the rate while it
@@ -61,7 +217,7 @@
   - **A poster for any screen:** show the car widget alone on a device and
     the sheet fills the screen, 4:3 on a squarer e-ink frame. On a TV the
     remote drives it: up and down move between the metrics, the car and
-    the panels, the centre button opens one, and Back closes it. Left and
+    the panels, the center button opens one, and Back closes it. Left and
     right turn the car once it's marked.
   - **Where it's been:** where the car is parked, by your name for the
     place in Tessie or else the town, never the street; the last drive,

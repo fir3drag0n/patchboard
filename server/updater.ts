@@ -27,8 +27,9 @@ import { isAbsolute, normalize, resolve, sep } from 'node:path';
 import type { Container, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
-import { recordEvent } from './db.ts';
+import { kvGet, kvSet, recordEvent } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
+import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
 import type { SelfCheck } from '../shared/types.ts';
@@ -57,7 +58,7 @@ function dockerJson<T>(path: string): Promise<T> {
 const inspect = (name: string) => dockerJson<Inspect>(`/containers/${encodeURIComponent(name)}/json`);
 
 /** How jobs reach Docker. Tests swap in a stand-in CLI and shorter waits. */
-const runner = { command: 'docker', prefix: [] as string[], cli: dockerCli, pollMs: 3000, healthMs: 120_000 };
+const runner = { command: 'docker', prefix: [] as string[], cli: dockerCli, pollMs: 3000, healthMs: 120_000, autoRollback: config.autoRollback };
 
 /** Tests only: a stand-in docker CLI, CLI presence and health timing. Also forgets which container is Patchboard. */
 export function useDockerForTests(o: Partial<typeof runner>): void {
@@ -87,8 +88,26 @@ let lastCheck: SelfCheck | undefined;
 export const selfCheckStatus = (): SelfCheck | undefined => lastCheck;
 
 /**
+ * Registry digests a pull proved are the image Patchboard runs. Docker
+ * doesn't always record the digest the registry reports for a tag, and
+ * without this the hourly check would flag the same image again after every
+ * "Already the newest image". Kept per image, so an update starts it over.
+ */
+const SAME_KEY = 'self.same-digests';
+export function rememberSameImage(imageId: string, digest: string): void {
+  const prev = kvGet<{ imageId: string; digests: string[] }>(SAME_KEY);
+  const digests = prev?.imageId === imageId ? prev.digests : [];
+  if (!digests.includes(digest)) kvSet(SAME_KEY, { imageId, digests: [...digests.slice(-9), digest] });
+}
+function sameDigests(imageId: string): string[] {
+  const prev = kvGet<{ imageId: string; digests: string[] }>(SAME_KEY);
+  return prev?.imageId === imageId ? prev.digests : [];
+}
+
+/**
  * Ask the registry whether Patchboard's own tag has moved past the image it
- * runs, and flag it if so. True when it flagged something new. The result,
+ * runs. A newer image gets the update mark; the image it runs clears one, so
+ * Check now settles a stale mark. True when the mark changed. The result,
  * including why it couldn't tell, is kept for Settings.
  */
 export async function checkSelfImage(containers: Container[]): Promise<boolean> {
@@ -102,7 +121,8 @@ export async function checkSelfImage(containers: Container[]): Promise<boolean> 
     const r = await inspect(c.name);
     const ref = r.Config.Image;
     const img = await dockerJson<{ RepoDigests?: string[] }>(`/images/${encodeURIComponent(r.Image)}/json`);
-    lastCheck = verdict(await remoteDigest(ref), localDigests(img.RepoDigests));
+    lastCheck = verdict(await remoteDigest(ref), [...localDigests(img.RepoDigests), ...sameDigests(r.Image)]);
+    if (lastCheck.state === 'current') return clearUpdate(c.name);
     return lastCheck.state === 'newer' && flagUpdate(c, changesLink(ref));
   } catch {
     lastCheck = { at: Date.now(), state: 'unknown', reason: 'Couldn\'t read Patchboard\'s own container from Docker.' };
@@ -190,7 +210,9 @@ const queue: { j: Job; begin: () => Promise<void> }[] = [];
 
 function publicJob(j: UpdateJob): UpdateJob {
   const { id, container, kind, status, steps, log, startedAt, finishedAt, from, to, error, waitingFor } = j;
-  return { id, container, kind, status, steps, log, startedAt, finishedAt, from, to, error, waitingFor };
+  // A step that began with the job is timed from the job's start.
+  const timed = steps.map((s) => (s.status === 'running' && !s.startedAt ? { ...s, startedAt } : s));
+  return { id, container, kind, status, steps: timed, log, startedAt, finishedAt, from, to, error, waitingFor, serverNow: Date.now() };
 }
 
 /** An update for this container that is running or waiting, if there is one. */
@@ -229,6 +251,8 @@ function release(): void {
   next.j.waitingFor = undefined;
   next.j.startedAt = Date.now();
   next.j.steps[0].status = 'running';
+  // Its clock starts now, not when it joined the line.
+  next.j.steps[0].startedAt = next.j.startedAt;
   emit(next.j);
   // The rest of the line now waits for this one.
   for (const q of queue) {
@@ -264,6 +288,14 @@ function emit(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }): void {
 function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: string, status: UpdateStep['status'], note?: string): void {
   const s = j.steps.find((x) => x.key === key);
   if (s) {
+    // Each step keeps its own time, so the clock on screen is this step's, not the whole job's.
+    if (status === 'running' && s.status !== 'running') s.startedAt = Date.now();
+    if (status === 'running' && !s.startedAt) s.startedAt = Date.now();
+    if (status === 'done' || status === 'failed') {
+      // A step that began with the job (Pull) is timed from the job's start.
+      s.startedAt ??= j.startedAt;
+      s.endedAt = Date.now();
+    }
     s.status = status;
     if (note !== undefined) s.note = note;
   }
@@ -312,6 +344,20 @@ async function waitHealthy(name: string, isAnswering: () => Promise<boolean | nu
   throw new Error(`Not healthy after ${Math.round(timeoutMs / 1000)} s (${lastHealth || 'not running'})`);
 }
 
+/** Keep a finished update or rollback in the container's history; an update that found nothing new changed nothing. */
+function remember(j: UpdateJob, auto = false): void {
+  if (j.kind === 'update' && j.status === 'done' && j.to === j.from) return;
+  recordUpdate(j.container, {
+    at: j.startedAt,
+    kind: j.kind === 'update' ? 'update' : auto ? 'auto-rollback' : 'rollback',
+    status: j.status === 'done' ? 'done' : 'failed',
+    ...(j.from ? { from: j.from } : {}),
+    ...(j.to ? { to: j.to } : {}),
+    ...(j.finishedAt ? { tookMs: j.finishedAt - j.startedAt } : {}),
+    ...(j.error ? { error: j.error.slice(0, 200) } : {}),
+  });
+}
+
 type Job = UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[] };
 
 export async function startUpdate(c: Container, isAnswering: () => Promise<boolean | null>, onDone: () => void): Promise<UpdateJob> {
@@ -356,12 +402,20 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
 
   schedule(j, async () => {
     try {
+      const self = c.name === (await whoAmI());
+      // Asked before the pull: if the pull then brings nothing new, this
+      // digest is the image Patchboard runs, and the hourly check knows it.
+      const before = self ? await remoteDigest(r.Config.Image) : null;
       await run(j, [...compose, 'pull', service], dir);
       const fresh = await imageId(r.Config.Image);
       if (fresh === r.Image) {
         // Diun flags a new digest for the tag even when the image you run is
         // the same one (a re-published tag). Pulling proves it: clear the mark.
         clearUpdate(c.name);
+        if (before && 'digest' in before) {
+          rememberSameImage(r.Image, before.digest);
+          lastCheck = { at: Date.now(), state: 'current' };
+        }
         step(j, 'pull', 'done', 'Already the newest image');
         step(j, 'recreate', 'skipped');
         step(j, 'healthy', 'skipped');
@@ -373,7 +427,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       step(j, 'pull', 'done', `New image ${j.to}`);
       step(j, 'recreate', 'running');
       recordEvent('container.action', c.name, 'update');
-      if (c.name === (await whoAmI())) {
+      if (self) {
         // Recreating our own container ends this process, so a helper does it.
         await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now() }), dir);
         step(j, 'recreate', 'done', 'Handed to a helper. Patchboard restarts on the new image and this page reconnects.');
@@ -393,16 +447,26 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       j.status = 'failed';
     } finally {
       j.finishedAt = Date.now();
+      remember(j);
+      // Recreated on the new image and it never came back healthy: put the
+      // previous one back now, instead of leaving it broken until someone looks.
+      const unhealthy = j.status === 'failed' && j.steps.find((s) => s.key === 'healthy')?.status === 'failed';
+      if (unhealthy && runner.autoRollback) j.log.push('Not healthy on the new image: putting the previous one back.');
       emit(j);
       onDone();
       release();
+      if (unhealthy && runner.autoRollback)
+        void startRollback(j.id, onDone, true).catch((err) => {
+          j.log.push(`Couldn't roll back on its own: ${(err as Error).message}`);
+          emit(j);
+        });
     }
   });
   return publicJob(j);
 }
 
-/** Put the previous image back under the same tag and recreate on it. */
-export async function startRollback(fromJobId: string, onDone: () => void): Promise<UpdateJob> {
+/** Put the previous image back under the same tag and recreate on it. `auto`: Patchboard did it after a failed update. */
+export async function startRollback(fromJobId: string, onDone: () => void, auto = false): Promise<UpdateJob> {
   const prev = jobs.get(fromJobId);
   if (!prev?.oldImageId || !prev.compose) throw new Error('Nothing to roll back to.');
   // Only after a recreate: a failed pull left the container on its old image.
@@ -458,7 +522,7 @@ export async function startRollback(fromJobId: string, onDone: () => void): Prom
       });
       step(j, 'tag', 'done');
       step(j, 'recreate', 'running');
-      recordEvent('container.action', prev.container, 'rollback');
+      recordEvent('container.action', prev.container, auto ? 'auto-rollback' : 'rollback');
       await run(j, [...prev.compose!, 'up', '-d', '--no-deps', '--pull', 'never', service], dir);
       step(j, 'recreate', 'done');
       step(j, 'healthy', 'running');
@@ -471,6 +535,7 @@ export async function startRollback(fromJobId: string, onDone: () => void): Prom
       j.status = 'failed';
     } finally {
       j.finishedAt = Date.now();
+      remember(j, auto);
       emit(j);
       onDone();
       release();
@@ -514,6 +579,7 @@ export function startDemoRollback(fromJobId: string, onDone: () => void): Update
       step(j, 'healthy', 'done', 'healthy');
       j.status = 'done';
       j.finishedAt = Date.now();
+      remember(j);
       clearInterval(tick);
       recordEvent('container.action', prev.container, 'rollback');
       onDone();
@@ -561,6 +627,7 @@ export function startDemoUpdate(name: string, onDone: () => void): UpdateJob {
       step(j, 'healthy', 'done', 'healthy');
       j.status = 'done';
       j.finishedAt = Date.now();
+      remember(j);
       clearInterval(tick);
       // Updated: the mark goes, as a real update clears it once the new image runs.
       clearUpdate(name);

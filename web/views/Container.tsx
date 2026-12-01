@@ -26,6 +26,7 @@ import type {
   RunbookSection,
   StatsData,
   UptimeData,
+  UpdateRecord,
 } from '../../shared/types.ts';
 import { HealthStrip } from '../components/Squares.tsx';
 import { copyText } from '../lib/copy.ts';
@@ -50,11 +51,12 @@ const changeText = {
 } as const;
 
 const actionWord: Record<string, string> = {
-  restart: 'Restarted from Patchboard',
-  stop: 'Stopped from Patchboard',
-  start: 'Started from Patchboard',
-  update: 'Updated from Patchboard',
-  rollback: 'Rolled back from Patchboard',
+  restart: 'Restarted by hand',
+  stop: 'Stopped by hand',
+  start: 'Started by hand',
+  update: 'Updated by hand',
+  rollback: 'Rolled back by hand',
+  'auto-rollback': 'Rolled back on its own after a failed update',
 };
 
 export function ContainerPage() {
@@ -275,6 +277,7 @@ export function ContainerPage() {
             <p className="detail-note">Mount the folder holding RUNBOOK.md at /docs and the matching section shows here.</p>
           )}
           {calm ? facts : <div className="detail-facts">{facts}</div>}
+          <UpdateHistory name={name} jobEnd={jobEnd} />
           {calm && history}
         </div>
 
@@ -287,6 +290,46 @@ export function ContainerPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+const UPDATE_KIND: Record<UpdateRecord['kind'], string> = { update: 'Updated', rollback: 'Rolled back', 'auto-rollback': 'Rolled back on its own' };
+
+/** What ran when: this container's updates and rollbacks, kept past a restart. */
+function UpdateHistory({ name, jobEnd }: { name: string; jobEnd: string }) {
+  const h = useJson<{ updates: UpdateRecord[] }>(`/api/containers/${encodeURIComponent(name)}/updates?j=${jobEnd}`, 120_000);
+  const list = h.data?.updates ?? [];
+  if (!list.length) return null;
+  const when = (at: number) => `${shortDate(at)}, ${new Date(at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}`;
+  const took = (ms: number) => {
+    const s = Math.round(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  return (
+    <Section title="Updates" count={list.length > 8 ? `last 8 of ${list.length}` : undefined}>
+      <ul className="update-history">
+        {list.slice(0, 8).map((r) => (
+          <li key={`${r.at}:${r.kind}`}>
+            <span className="uh-when">{when(r.at)}</span>
+            <span className="uh-what">
+              {UPDATE_KIND[r.kind]}
+              {r.from && r.to && r.from !== r.to && (
+                <code className="uh-images">
+                  {r.from.slice(0, 7)} → {r.to.slice(0, 7)}
+                </code>
+              )}
+            </span>
+            {r.status === 'failed' ? (
+              <span className="crit-text" title={r.error}>
+                failed
+              </span>
+            ) : (
+              <span className="uh-took mono">{r.tookMs !== undefined ? took(r.tookMs) : ''}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

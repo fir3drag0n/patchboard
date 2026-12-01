@@ -8,6 +8,7 @@ import type { Container, ContainerDetail, ContainerStats, DockerData, DockerHost
 import { config, dockerTarget } from '../config.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 import { pickLabels } from '../labels.ts';
+import { heldContainers } from '../updates.ts';
 
 type Target = { socketPath: string } | { host: string; port: number };
 
@@ -136,7 +137,7 @@ async function listFrom(target: Target, host?: string): Promise<Container[]> {
         id: c.Id.slice(0, 12),
         name: nameOf(c),
         image: names.get(c.Id) ?? c.Image,
-        ...(names.get(c.Id) ? { staleImage: true } : {}),
+        ...(names.get(c.Id) && !heldContainers().has(nameOf(c)) ? { staleImage: true } : {}),
         imageId: c.ImageID?.replace(/^sha256:/, '').slice(0, 12),
         state: c.State,
         status: c.Status,
@@ -281,6 +282,8 @@ export async function inspectContainer(name: string, all: Container[]): Promise<
     project: labels[PROJECT],
     service: labels[SERVICE],
     workingDir: labels['com.docker.compose.project.working_dir'],
+    source: labels['org.opencontainers.image.source'] || undefined,
+    version: labels['org.opencontainers.image.version'] || undefined,
     ports: Object.entries(r.NetworkSettings?.Ports ?? {}).map(([port, binds]) => ({ container: port, host: hostBinding(binds) })),
     mounts: (r.Mounts ?? [])
       .map((m) => ({ source: m.Type === 'volume' ? (m.Name ?? m.Source) : m.Source, target: m.Destination, rw: m.RW, type: m.Type }))

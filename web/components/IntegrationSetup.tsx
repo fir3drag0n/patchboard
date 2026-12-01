@@ -7,9 +7,32 @@ import { PlacePicker } from './FirstRun.tsx';
 import { HoldButton } from './Hold.tsx';
 import { useEffect, useState } from 'react';
 import type { Integration } from '../../shared/integrations.ts';
-import { CHOICES, type SetupIntegration } from '../../shared/setup.ts';
+import { CHOICES, KEY_FIND_APPS, type SetupIntegration } from '../../shared/setup.ts';
 import { DEFAULT_ON } from '../../shared/setup.ts';
 import { t as tr } from '../lib/i18n.ts';
+import { sourceOf } from '../../shared/feeds.ts';
+import type { Snapshot } from '../../shared/types.ts';
+import { integrationOf } from '../lib/connect.ts';
+import { useStore } from '../lib/store.tsx';
+
+/**
+ * Where this service already runs, from the app on Apps that stands for it:
+ * the address its link opens. Set up from Docker's published port when
+ * Patchboard found the app, so the address field arrives filled in.
+ */
+export function foundAt(integration: Integration, snap: Snapshot | null): { name: string; url: string; container?: string } | null {
+  for (const s of snap?.catalog.groups.flatMap((g) => g.services) ?? []) {
+    const i = integrationOf(s);
+    if (!i || sourceOf(i.id) !== sourceOf(integration.id) || !s.href) continue;
+    try {
+      const u = new URL(s.href);
+      if (u.protocol === 'http:' || u.protocol === 'https:') return { name: s.name, url: u.origin, container: s.container };
+    } catch {
+      // Not an address: nothing to offer.
+    }
+  }
+  return null;
+}
 
 async function call(url: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, {
@@ -42,8 +65,12 @@ export function IntegrationForm({
   result: { ok: boolean; text: string } | null;
   setResult: (r: { ok: boolean; text: string } | null) => void;
 }) {
+  const { snap } = useStore();
+  // Not set up yet and running here: its address is already known.
+  const found = !setup.fields.some((f) => f.set || f.value) ? foundAt(integration, snap) : null;
+  const urlField = setup.fields.find((f) => f.kind === 'url' && !f.locked)?.name;
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(setup.fields.filter((f) => !f.locked && f.kind !== 'secret').map((f) => [f.name, f.value ?? ''])),
+    Object.fromEntries(setup.fields.filter((f) => !f.locked && f.kind !== 'secret').map((f) => [f.name, f.value || (found && f.name === urlField ? found.url : '')])),
   );
   // After a save, show what the server now holds in any field you haven't touched.
   useEffect(() => {
@@ -53,7 +80,26 @@ export function IntegrationForm({
       return next;
     });
   }, [setup]);
-  const [busy, setBusy] = useState<'test' | 'save' | 'remove' | null>(null);
+  const [busy, setBusy] = useState<'test' | 'save' | 'remove' | 'find' | null>(null);
+  // Running here, and an app whose key Patchboard can read from its own settings.
+  const canFind = !!found?.container && !readOnly && !demo && (KEY_FIND_APPS as readonly string[]).includes(integration.id);
+
+  /** Connect with the key in the app's settings: the server reads, tests and saves it; the key never comes here. */
+  async function connectForMe() {
+    if (!found?.container) return;
+    setBusy('find');
+    setResult(null);
+    try {
+      const r = await call(`/api/setup/integrations/${integration.id}/find-key`, 'POST', { container: found.container });
+      onSaved(r.integrations as SetupIntegration[]);
+      const check = r.check as { text: string } | undefined;
+      setResult({ ok: true, text: tr('Connected with the key from its own settings. {summary}', { summary: check?.text ?? '' }).trim() });
+    } catch (err) {
+      setResult({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   // Only fields you can edit, and secrets only when typed in, go to the server.
   const payload = () => Object.fromEntries(setup.fields.filter((f) => !f.locked && (f.kind !== 'secret' || values[f.name])).map((f) => [f.name, values[f.name] ?? '']));
@@ -122,6 +168,14 @@ export function IntegrationForm({
         if (!busy) void save();
       }}
     >
+      {canFind && (
+        <div className="setup-auto">
+          <button type="button" className="button board-save" disabled={!!busy} onClick={() => void connectForMe()}>
+            {busy === 'find' ? tr('Connecting...') : tr('Connect {name} for me', { name: found!.name })}
+          </button>
+          <small>{tr('Reads its API key from its own settings through Docker. The key stays on this server. Or fill in the key below.')}</small>
+        </div>
+      )}
       {/* Weather: find the town by name; the coordinates below fill in. */}
       {integration.id === 'weather' && !readOnly && (
         <div className="setup-field">
@@ -166,13 +220,16 @@ export function IntegrationForm({
               type={f.kind === 'secret' ? 'password' : f.kind === 'url' ? 'url' : 'text'}
               autoComplete={f.kind === 'secret' ? 'new-password' : 'off'}
               spellCheck={false}
+              title={f.name}
               disabled={readOnly}
               placeholder={f.kind === 'secret' ? (f.set ? tr('Saved. Type to replace it.') : tr('Paste it here')) : (f.hint ?? (f.kind === 'url' ? tr('For example {address}', { address: 'http://192.168.1.10:port' }) : ''))}
               value={values[f.name] ?? ''}
               onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
             />
           )}
-          <code className="setup-name" id={`${setup.id}-${f.name}-env`}>{f.name}</code>
+          {/* The variable behind it, for whoever sets it in the environment: read out, not a label under every field. */}
+          <code className="setup-name sr-only" id={`${setup.id}-${f.name}-env`}>{f.name}</code>
+          {found && f.name === urlField && values[f.name] === found.url && <small className="setup-found">{tr('Found {name} running here.', { name: found.name })}</small>}
         </label>
       ))}
       {/* Right under the fields it's about; a problem is announced at once. */}

@@ -51,7 +51,7 @@ import { bazarrAdapter, giteaAdapter, nextcloudAdapter, paperlessAdapter, starrA
 import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './adapters/listening.ts';
 import { calendarAdapter } from './adapters/calendar.ts';
 import { booksAdapter } from './adapters/books.ts';
-import { send } from './notify.ts';
+import { anyNotifier, channels, send } from './notify.ts';
 import { pendingIds, type SeerrClient, seerrClient } from './adapters/seerr.ts';
 import { mediaControl, plexSections } from './adapters/media-control.ts';
 import { prowlarrControl } from './adapters/indexers.ts';
@@ -79,7 +79,7 @@ import { weatherAdapter } from './adapters/weather.ts';
 import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
-import { demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
+import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
 import { APP_VERSION, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
 import { seedDemoCar } from './demo-car.ts';
 import { demoSelfReleases, selfReleases } from './self-releases.ts';
@@ -99,6 +99,11 @@ import { listAudit, recordAudit, recordEvent } from './db.ts';
 import { ProblemFeed } from './problems.ts';
 import { MAX_PAGES } from '../shared/wall.ts';
 import { demoQuotes, quotes } from './markets.ts';
+import { samples } from './samples.ts';
+import { canFindKey, findKey, keyAddresses, keyContainer } from './keyfind.ts';
+import { releaseNotes, repoOf, since } from './release-notes.ts';
+import { updateHistory } from './update-history.ts';
+import { composeDigest, digestSettings, gatherDigest, saveDigest } from './digest.ts';
 import { bmp, drawPanel, png, drawNumberPanel, PANEL_FORMAT } from './panel.ts';
 import { historyFor, type Reading, readingOf } from '../shared/reading.ts';
 import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, householdGuard, householdOf, joinHousehold, newJoinToken, newPanelToken, removeHouseholdDevice, setHouseholdView } from './household.ts';
@@ -110,13 +115,13 @@ import { checkUrl } from './adapters/checks.ts';
 import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
 import { poster } from './art.ts';
-import { clearUpdate, flagUpdate } from './updates.ts';
+import { clearUpdate, flagUpdate, setHold } from './updates.ts';
 import { adoptYaml, type AppOrder, validateOrder } from '../shared/order.ts';
 import { fromHomepage } from './homepage.ts';
 import { redact } from './redact.ts';
 import { auditCatalog, draftYaml, visitorHost } from './catalog-audit.ts';
 import { iconCache, urlIconCache } from './icon-cache.ts';
-import { type CarPicture, checkPictures } from '../shared/car-pictures.ts';
+import { CAR_ART } from '../shared/car-art.ts';
 import { feedPicture } from './feed-images.ts';
 
 /** Pause and resume for each configured download client. */
@@ -523,6 +528,7 @@ app.delete('/api/household/:id', (c) => {
 // Feeds and Releases widgets: the server reads the addresses saved in the
 // board; the browser names only the board and the widget.
 app.get('/api/rss/:board/:id', async (c) => {
+  if (c.req.param('board') === SAMPLE_BOARD) return c.json(demoFeedItems());
   const found = getBoard(c.req.param('board'));
   const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'rss') : undefined;
   const feeds = w?.config?.feeds?.split('\n').filter(Boolean) ?? [];
@@ -533,6 +539,7 @@ app.get('/api/rss/:board/:id', async (c) => {
 });
 
 app.get('/api/releases/:board/:id', async (c) => {
+  if (c.req.param('board') === SAMPLE_BOARD) return c.json({ releases: demoReleases(['immich-app/immich', 'home-assistant/core', 'jellyfin/jellyfin']) });
   const found = getBoard(c.req.param('board'));
   const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'releases') : undefined;
   const repos = w?.config?.repos?.split('\n').filter(Boolean) ?? [];
@@ -541,10 +548,14 @@ app.get('/api/releases/:board/:id', async (c) => {
   return c.json({ releases: await latestReleases(repos) });
 });
 
+/** The widget gallery's previews ask for this board: they get made-up items. */
+const SAMPLE_BOARD = 'sample';
+
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf('currency'));
 // Markets widgets: prices for the lines saved in the board, never for a
 // symbol the browser names. Coins are priced in the currency asked for.
 app.get('/api/markets/:board/:id', async (c) => {
+  if (c.req.param('board') === SAMPLE_BOARD) return c.json({ quotes: demoQuotes(['AAPL', 'VTI', 'BTC'], 'USD') });
   const found = getBoard(c.req.param('board'));
   const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'markets') : undefined;
   const lines = w?.config?.symbols?.split('\n').filter(Boolean) ?? [];
@@ -577,6 +588,37 @@ app.post('/api/widgets/preview', async (c) => {
   if (config.demo) return c.json(v.config.title === 'custom' || PRESETS.some((p) => p.id === v.config.title) ? demoAppStat('preview', v.config) : demoJson(v.config, true));
   return c.json(await fetchJsonWidget(v.config, true));
 });
+
+// One widget as its own app on a phone's home screen: the install manifest
+// for /w/<board>/<widget>, named after the widget, opening it and nothing
+// else. Behind sign-in like the rest of the API (the page asks for it with
+// credentials), and built from one of the four shipped manifests, so the
+// icon matches the one picked in Look.
+const MANIFESTS = new Set(['manifest', 'manifest-light', 'manifest-mono', 'manifest-mono-dark']);
+app.get('/api/manifest/w/:board/:widget', (c) => {
+  const found = getBoard(c.req.param('board'));
+  const w = found?.board.widgets.find((x) => x.id === c.req.param('widget'));
+  if (!found || !w) return c.json({ error: 'No such widget' }, 404);
+  const base = MANIFESTS.has(c.req.query('base') ?? '') ? c.req.query('base')! : 'manifest';
+  let shipped: Record<string, unknown> = {};
+  try {
+    shipped = JSON.parse(readFileSync(join(config.staticDir, `${base}.webmanifest`), 'utf8'));
+  } catch {
+    // Not built yet (dev): the fields below are enough to install.
+  }
+  const name = (w.config?.title || WIDGET_INFO[w.type]?.name || 'Widget').slice(0, 40);
+  const at = `/w/${encodeURIComponent(c.req.param('board'))}/${encodeURIComponent(w.id)}`;
+  const brand = kvGet<{ name?: string }>('brand')?.name || 'Patchboard';
+  return c.body(JSON.stringify({ ...shipped, id: at, name: `${name}, ${brand}`, short_name: name, description: WIDGET_INFO[w.type]?.about ?? '', start_url: at, scope: at }), 200, {
+    'Content-Type': 'application/manifest+json',
+    'Cache-Control': 'no-cache',
+  });
+});
+
+// The widget gallery's previews: what a widget looks like before its app is
+// connected. Made-up data, the same demo mode shows, and never a request to
+// anything real; the gallery labels it Sample.
+app.get('/api/samples', async (c) => c.json({ sources: await samples((c.req.query('sources') ?? '').split(',').filter(Boolean)) }));
 
 // A household device gets the same picture with every control turned off,
 // except the lights and scenes it may still switch.
@@ -715,6 +757,31 @@ app.get('/api/monitor/feed', (c) =>
 );
 
 // One container's detail: inspect (without env), plus who depends on it.
+// What an update to this container brings: the releases of the project its
+// image names as its source, newer than the version it runs. GitHub only.
+// A container's updates and rollbacks, newest first: what ran when, kept past a restart.
+app.get('/api/containers/:name/updates', (c) => {
+  const name = c.req.param('name');
+  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+  return c.json({ updates: updateHistory(name) });
+});
+
+app.get('/api/containers/:name/notes', async (c) => {
+  const name = c.req.param('name');
+  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+  if (config.demo) return c.json(demoNotes(name));
+  let detail: ContainerDetail;
+  try {
+    detail = await inspectContainer(name, hub.containers());
+  } catch {
+    return c.json({ error: 'No such container' }, 404);
+  }
+  const repo = repoOf(detail.source);
+  if (!repo) return c.json({ repo: null, running: detail.version ?? null, releases: [] });
+  const notes = await releaseNotes(repo);
+  return c.json({ repo, running: detail.version ?? null, releases: notes ? since(notes, detail.version) : null });
+});
+
 app.get('/api/containers/:name', async (c) => {
   const name = c.req.param('name');
   if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
@@ -1863,6 +1930,86 @@ app.put('/api/setup/integrations/:id', async (c) => {
 });
 const NOTIFY_IDS = ['ntfy', 'gotify', 'pushover', 'email', 'discord', 'webhook'];
 
+// The weekly summary: its settings, and what it would say now.
+app.get('/api/digest', (c) => {
+  const now = Date.now();
+  const { lastSent: _, ...settings } = digestSettings();
+  const preview = composeDigest(config.demo ? demoDigestInput(hub.digestNow()) : gatherDigest(now, hub.digestNow()));
+  return c.json({ ...settings, preview: { title: preview.title, body: preview.body }, channels: channels() });
+});
+app.put('/api/digest', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const r = saveDigest(await c.req.json().catch(() => null));
+  if ('error' in r) return c.json(r, 400);
+  recordAudit(who(c), 'digest.save', r.on ? `weekly, day ${r.day} at ${r.hour}:00` : 'off');
+  const { lastSent: _, ...settings } = r;
+  return c.json(settings);
+});
+// Send one now, to see it where it lands.
+app.post('/api/digest/send', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  if (!anyNotifier()) return c.json({ error: 'Set up a way to be told first, under Where alerts go.' }, 400);
+  // One a minute: enough to see it land, too slow to flood a channel.
+  if (Date.now() - lastDigestTry < 60_000) return c.json({ error: 'Sent one a moment ago. Try again in a minute.' }, 429);
+  lastDigestTry = Date.now();
+  try {
+    await send(composeDigest(config.demo ? demoDigestInput(hub.digestNow()) : gatherDigest(Date.now(), hub.digestNow())));
+    recordAudit(who(c), 'digest.send', 'now');
+    return c.json({ ok: true });
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 502);
+  }
+});
+let lastDigestTry = 0;
+
+// Connect an *arr app with the key in its own settings (server/keyfind.ts).
+// The key goes from the container to the encrypted store and nowhere else:
+// it's tested first, saved only if the app answers, and the browser hears
+// the outcome. Each try counts toward the same pause as Test.
+app.post('/api/setup/integrations/:id/find-key', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const i = setupIntegration(c.req.param('id'));
+  if (!i || !canFindKey(i.id)) return c.json({ error: "Patchboard can't read this app's key." }, 404);
+  if (config.demo) return c.json({ error: 'Demo mode has no settings file to read. Paste a key to try the form.' }, 400);
+  if (Date.now() - (lastTest.get(i.id) ?? 0) < 2000) return c.json({ error: 'One try at a time. Try again in a moment.' }, 429);
+  const body = (await c.req.json().catch(() => null)) as { container?: unknown; url?: unknown } | null;
+  const which = keyContainer(i.id, body?.container, hub.containers());
+  if ('error' in which) return c.json({ error: which.error }, 400);
+  const [urlVar, keyVar] = i.env;
+  lastTest.set(i.id, Date.now());
+  let key: string;
+  let addresses: string[];
+  try {
+    // Where the key may go comes from Docker, never from the request.
+    addresses = await keyAddresses(i.id, which.container.name);
+    if (!addresses.length) throw new Error(`${which.container.name} publishes no port Patchboard can reach, and shares no network with it. Fill in its address and key by hand.`);
+    key = await findKey(i.id, which.container.name);
+  } catch (err) {
+    recordAudit(who(c), 'setup.find-key', i.id, `from ${which.container.name}: not found`);
+    return c.json({ error: (err as Error).message }, 400);
+  }
+  // The first of its own addresses that answers with the key is the one kept.
+  let values: Record<string, string> | null = null;
+  let why = '';
+  for (const url of addresses) {
+    try {
+      await withConfig(candidate({ [urlVar]: url, [keyVar]: key }), () => testIntegration(i.id));
+      values = { [urlVar]: url, [keyVar]: key };
+      break;
+    } catch (err) {
+      why = (err as Error).message;
+    }
+  }
+  if (!values) {
+    recordAudit(who(c), 'setup.find-key', i.id, `from ${which.container.name}: found, did not connect`);
+    return c.json({ error: `Found the key, but ${i.name} didn't answer at ${addresses.join(' or ')}. ${why}`.trim() }, 400);
+  }
+  saveValues(values);
+  recordAudit(who(c), 'setup.find-key', i.id, `from ${which.container.name}: saved`);
+  hub.replaceAdapters(realAdapters());
+  return c.json({ integrations: describeSetup(), check: { ok: true, text: await testIntegration(i.id).catch(() => 'Connected.') } });
+});
+
 // Copy every integration value from the environment into Patchboard, so the
 // .env lines can be removed. Values never leave the server.
 app.post('/api/setup/adopt-env', (c) => {
@@ -2104,7 +2251,8 @@ app.get('/api/jobs/:id', (c) => {
 // Patchboard's releases with their notes, so Home can say what an update brings.
 app.get('/api/self/releases', async (c) => c.json({ version: APP_VERSION, releases: config.demo ? demoSelfReleases(APP_VERSION) : await selfReleases() }));
 
-// Check for a newer Patchboard now, instead of waiting for the six-hourly look.
+// Check for a newer Patchboard now, instead of waiting for the hourly look.
+// The answer also settles the update mark, both ways.
 app.post('/api/self/check', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   if (config.demo) return c.json({ check: { at: Date.now(), state: 'current' } });
@@ -2195,6 +2343,22 @@ app.delete('/api/boards/:id', (c) => {
 });
 
 // Dismiss an image-update mark you know is wrong (a re-published tag).
+// Hold a container at the version it runs, or release it: a held one shows no
+// update anywhere until released. Updating it by hand still works.
+app.post('/api/updates/:name/hold', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const name = c.req.param('name');
+  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+  if (!hub.containers().some((x) => x.name === name)) return c.json({ error: 'No such container' }, 404);
+  const on = ((await c.req.json().catch(() => null)) as { on?: unknown } | null)?.on === true;
+  if (setHold(name, on)) {
+    recordAudit(who(c), on ? 'update.hold' : 'update.release', name);
+    void hub.pollNow('docker');
+    hub.emitUpdates();
+  }
+  return c.json({ ok: true, held: on });
+});
+
 app.delete('/api/updates/:name', (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   const name = c.req.param('name');
@@ -2501,21 +2665,18 @@ app.post('/api/car/:vin/command/:cmd', async (c) => {
   return c.json({ ok: true });
 });
 
-// Your own pictures of each car, with where its tires sit (shared/car-pictures.ts).
-app.get('/api/car-pictures', (c) => c.json(kvGet<Record<string, CarPicture[]>>('car-pictures') ?? {}));
-app.put('/api/car-pictures/:vin', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
-  const vin = c.req.param('vin');
-  if (!/^[A-Za-z0-9-]{1,40}$/.test(vin)) return c.json({ error: 'Bad car' }, 400);
-  const checked = checkPictures(await c.req.json().catch(() => null));
-  if (!checked.ok) return c.json({ error: checked.error }, 400);
-  const all = kvGet<Record<string, CarPicture[]>>('car-pictures') ?? {};
-  if (checked.pictures.length) all[vin] = checked.pictures;
-  else delete all[vin];
-  kvSet('car-pictures', all);
-  recordAudit(who(c), 'car.pictures', `${vin}: ${checked.pictures.length}`);
-  return c.json({ ok: true, pictures: checked.pictures });
+// The built-in drawings of each car (shared/car-art.ts). Only names the
+// catalog lists are served, so the path never leaves server/car-art.
+app.get('/api/car-art/:car/:file', (c) => {
+  const art = CAR_ART.find((a) => a.id === c.req.param('car'));
+  const view = /^([a-z0-9]+)\.webp$/.exec(c.req.param('file'))?.[1];
+  if (!art || !view || !art.views.some((v) => v.view === view)) return c.json({ error: 'No such drawing' }, 404);
+  try {
+    const data = readFileSync(new URL(`./car-art/${art.id}/${view}.webp`, import.meta.url));
+    return c.body(data, 200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400' });
+  } catch {
+    return c.json({ error: 'No such drawing' }, 404);
+  }
 });
 
 app.get('/api/icons/:file', (c) => {
@@ -2541,6 +2702,16 @@ app.get('/api/icons/:file', (c) => {
 const icons = iconCache(join(config.dataDir, 'icon-cache'));
 const selfhstIcons = iconCache(join(config.dataDir, 'icon-cache', 'selfhst'), 'https://cdn.jsdelivr.net/gh/selfhst/icons');
 const iconIdx = iconIndex(join(config.dataDir, 'icon-cache'));
+// Which of these names either icon set draws, by name or alias: a page asks
+// once for the containers with no icon of their own, and draws the lettered
+// mark for the rest instead of asking for each and getting a 404.
+app.get('/api/icon-names', async (c) => {
+  const names = [...new Set((c.req.query('names') ?? '').split(','))].filter((n) => /^[a-z0-9][a-z0-9._-]{0,80}$/.test(n)).slice(0, 200);
+  const known: string[] = [];
+  for (const n of names) if (await iconIdx.resolve([n])) known.push(n);
+  return c.json({ known });
+});
+
 app.get('/api/icon/:kind/:file', async (c) => {
   const kind = c.req.param('kind');
   const file = c.req.param('file');
@@ -2579,6 +2750,8 @@ function catalogIconUrls(): Set<string> {
 }
 app.get('/api/icon-url', async (c) => {
   const url = c.req.query('u') ?? '';
+  // A demo anyone can open never fetches an address a visitor typed.
+  if (config.demo) return c.json({ error: 'No such icon' }, 404);
   if (!catalogIconUrls().has(url)) return c.json({ error: 'No such icon' }, 404);
   const got = await urlIcons.get(url);
   if (!got) return c.json({ error: 'No such icon' }, 404);
@@ -2922,6 +3095,17 @@ if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.a
 const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.listenHost ? { hostname: config.listenHost } : {}) }, (info) => {
   console.log(`patchboard: listening on :${info.port}`);
 });
+
+// A public demo starts over on a schedule: it leaves, Docker's restart
+// policy brings it back, and its data tmpfs comes back empty, so one
+// visitor's changes never linger for the next (examples/public-demo.yml).
+if (config.demo && config.demoResetMinutes > 0) {
+  setTimeout(() => {
+    console.log('patchboard: demo reset');
+    httpServer.close();
+    setTimeout(() => process.exit(0), 500).unref();
+  }, config.demoResetMinutes * 60_000);
+}
 
 // Docker stops a container with SIGTERM. Node running as the container's
 // first process ignores it unless told otherwise, so every update used to

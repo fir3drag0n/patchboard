@@ -237,7 +237,11 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
         id: src === 'uptimekuma' ? `kuma-${m.id}` : String(m.id),
         subject: m.name,
         level: 'critical',
-        ...(job ? say('{name} missed its check-in', { name: m.name }) : say('{name} is down', { name: m.name })),
+        ...(job && m.reported
+          ? say('{name} reported a failure', { name: m.name })
+          : job
+            ? say('{name} missed its check-in', { name: m.name })
+            : say('{name} is down', { name: m.name })),
         detail: `${m.msg && !job ? `${m.msg.replace(/\.$/, '')}. ` : ''}Seen by ${label}.`,
         since: m.since,
         href: mon!.link,
@@ -552,7 +556,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // Sign-in off, and someone reached Patchboard from the internet.
   const open = openToInternetAt();
-  if (config.auth.mode === 'none' && open && now - open < 24 * 3_600_000) {
+  // A demo is open to the internet on purpose, with nothing real behind it.
+  if (config.auth.mode === 'none' && !config.demo && open && now - open < 24 * 3_600_000) {
     alerts.push({
       id: 'open-to-internet',
       level: 'critical',

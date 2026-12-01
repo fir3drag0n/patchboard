@@ -936,6 +936,7 @@ function demoCarBase(): Car {
         setC: 21,
         tires: { fl: 2.9, fr: 2.9, rl: 2.86, rr: 2.62 },
         model: 'Model 3',
+        art: 'model3-2017',
         trim: '50',
         usable: 72,
         addedKwh: 12.4,
@@ -1081,7 +1082,7 @@ function demoFiles(e: DownloadEntry): TorrentFile[] {
     : [[`${base}.mkv`, e.size * 0.995], [`${base}.en.srt`, 90_000], [`${base}.nfo`, 3_000]];
   const set = demoPrio.get(e.id);
   return list.map(([name, size], index) => {
-    const priority = set?.get(index) ?? (/sample|\.nfo$/i.test(name) ? 'skip' : 'normal');
+    const priority = set?.get(index) ?? (/sample/i.test(name) || /\.nfo$/i.test(name) ? 'skip' : 'normal');
     // Earlier files fill first, the way most clients fetch them.
     const progress = priority === 'skip' ? 0 : Math.max(0, Math.min(1, e.progress * list.length - index * 0.6));
     return { index, name, size: Math.round(size), progress, priority };
@@ -1608,4 +1609,29 @@ export function demoReleases(repos: string[]): import('../shared/types.ts').Rele
   const now = Date.now();
   const known: Record<string, string> = { 'immich-app/immich': 'v2.2.3', 'jellyfin/jellyfin': 'v10.11.2', 'sourpatchdad/patchboard': 'v1.20.0' };
   return repos.map((repo, i) => ({ repo, version: known[repo] ?? `v1.${(i * 7) % 12}.${i % 5}`, at: now - (i * 2 + 1) * 86_400_000, url: `https://github.com/${repo}/releases` }));
+}
+
+/** Demo: what an update brings, for any container, with made-up notes in a real release's shape. */
+export function demoNotes(name: string): { repo: string; running: string; releases: import('../shared/types.ts').ReleaseNote[] } {
+  const day = 86_400_000;
+  const app = name.replace(/@.*$/, '');
+  return {
+    repo: `example/${app}`,
+    running: '4.0.10',
+    releases: [
+      { version: 'v4.0.12', at: Date.now() - 2 * day, url: `https://github.com/example/${app}/releases`, prerelease: false, body: '### Fixed\n- Imports no longer stall when a download client restarts mid-transfer\n- Calendar shows the right air date across time zones\n\n### Changed\n- Faster startup on large libraries' },
+      { version: 'v4.0.11', at: Date.now() - 9 * day, url: `https://github.com/example/${app}/releases`, prerelease: false, body: '### Security\n- Updated a dependency with a known vulnerability (CVE-2026-0000)\n\n### Fixed\n- Health check reports the right disk when paths are mapped' },
+    ],
+  };
+}
+
+/** Demo: a week to summarize, with what's live now and a made-up week behind it. */
+export function demoDigestInput(live: { name: string; running: number; alerts: import('../shared/types.ts').Alert[]; pendingUpdates: string[] }): import('./digest.ts').DigestInput {
+  const at = Date.now() - 3 * 86_400_000;
+  const e = (id: number, kind: import('../shared/types.ts').ChangeEvent['kind'], subject: string, detail?: string) => ({ id, at: at + id * 3_600_000, kind, subject, detail });
+  return {
+    ...live,
+    events: [e(1, 'container.restarted', 'sonarr', 'updated'), e(2, 'container.restarted', 'immich', 'updated'), e(3, 'container.stopped', 'unpackerr'), e(4, 'container.started', 'unpackerr'), e(5, 'container.stopped', 'unpackerr')],
+    pool: { now: 87.2, weekAgo: 85.4 },
+  };
 }

@@ -15,7 +15,7 @@ import type { Container, UpdateJob } from '../../shared/types.ts';
 import { withConfig } from '../config.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
-import { checkSelfImage, eligibility, selfCheckStatus, startRollback, startUpdate, useDockerForTests, watchJob } from '../updater.ts';
+import { checkSelfImage, eligibility, latestJobFor, rememberSameImage, selfCheckStatus, startRollback, startUpdate, useDockerForTests, watchJob } from '../updater.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-update-'));
 const composeFile = join(dir, 'compose.yml');
@@ -113,7 +113,7 @@ const server: Server = createServer((req, res) => {
 
 before(async () => {
   await new Promise<void>((ok) => server.listen(sock, ok));
-  useDockerForTests({ command: process.execPath, prefix: [cli, sock], cli: true, pollMs: 15, healthMs: 400 });
+  useDockerForTests({ command: process.execPath, prefix: [cli, sock], cli: true, pollMs: 15, healthMs: 400, autoRollback: false });
 });
 after(() => {
   server.close();
@@ -219,6 +219,28 @@ test('an unhealthy container fails the update, and rollback puts the old image b
   assert.equal(containers.sonarr.Image, OLD, 'and the container runs it');
 });
 
+test('an update that never comes back healthy puts the previous image back on its own', async () => {
+  plan.health = 'unhealthy';
+  useDockerForTests({ autoRollback: true });
+  try {
+    const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+    assert.equal(j.status, 'failed');
+    assert.match(j.log.join('\n'), /putting the previous one back/);
+    plan.health = 'healthy';
+    // The rollback starts as the update ends: wait for it to finish, healthy, on the old image.
+    const done = () => {
+      const rb = latestJobFor('sonarr');
+      return rb?.kind === 'rollback' && rb.status !== 'running' && rb.status !== 'queued' ? rb : null;
+    };
+    for (let i = 0; i < 300 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(done()?.status, 'done', 'the rollback ran to the end');
+    assert.equal(containers.sonarr.Image, OLD, 'back on the image it ran before');
+    assert.equal(images[REF].Id, OLD, 'and the tag points there again');
+  } finally {
+    useDockerForTests({ autoRollback: false });
+  }
+});
+
 test('an app that never answers fails the update even when Docker calls it healthy', async () => {
   const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => false, () => {})));
   assert.equal(j.status, 'failed');
@@ -300,6 +322,15 @@ test('Patchboard spots a newer image of itself on the registry, and links to wha
     assert.equal(pendingUpdates().patchboard?.link, 'https://github.com/sourpatchdad/patchboard/commits/main');
     assert.equal(selfCheckStatus()?.state, 'newer');
     assert.equal(await docker(() => checkSelfImage([me])), false, 'flagged once, not every check');
+    served = 'sha256:old';
+    assert.equal(await docker(() => checkSelfImage([me])), true, 'a check that finds the image it runs clears the mark');
+    assert.equal(pendingUpdates().patchboard, undefined);
+    served = 'sha256:republished';
+    rememberSameImage(OLD, 'sha256:republished');
+    assert.equal(await docker(() => checkSelfImage([me])), false, 'a digest a pull proved is this image is not flagged again');
+    assert.equal(selfCheckStatus()?.state, 'current');
+    rememberSameImage('sha256:other', 'sha256:x');
+    assert.equal(await docker(() => checkSelfImage([me])), true, 'what a pull proved holds only for that image');
   } finally {
     globalThis.fetch = realFetch;
     clearUpdate('patchboard');
@@ -314,4 +345,31 @@ test('what changed: release notes for a version, commits for edge and dev', () =
   assert.equal(changesLink('ghcr.io/sourpatchdad/patchboard:edge'), 'https://github.com/sourpatchdad/patchboard/commits/main');
   assert.equal(changesLink('ghcr.io/sourpatchdad/patchboard:dev'), 'https://github.com/sourpatchdad/patchboard/commits/dev');
   assert.equal(changesLink('sourpatchdad/patchboard:latest'), undefined, 'Docker Hub has no release page to point at');
+});
+
+test("each step keeps its own time on the server's clock, so the browser's clock can be off", async () => {
+  const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  assert.equal(j.status, 'done', j.error ?? '');
+  for (const s of j.steps.filter((x) => x.status === 'done')) {
+    assert.ok(s.startedAt && s.endedAt && s.endedAt >= s.startedAt, `${s.key} has its own start and end`);
+  }
+  const pull = j.steps.find((s) => s.key === 'pull')!;
+  const healthy = j.steps.find((s) => s.key === 'healthy')!;
+  assert.ok(healthy.startedAt! >= pull.endedAt!, 'a later step starts its clock after the one before ends');
+  assert.ok(typeof j.serverNow === 'number' && Math.abs(j.serverNow - Date.now()) < 5000, 'every copy says what time the server has');
+});
+
+test("a container's updates and rollbacks stay in its history, newest first, and a pull that found nothing isn't one", async () => {
+  const { updateHistory } = await import('../update-history.ts');
+  const before = updateHistory('sonarr').length;
+  plan.health = 'healthy';
+  const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  const after = updateHistory('sonarr');
+  if (j.to === j.from) assert.equal(after.length, before, 'nothing new: nothing recorded');
+  else {
+    assert.equal(after.length, before + 1);
+    assert.deepEqual([after[0].kind, after[0].status], ['update', 'done']);
+    assert.equal(after[0].to, j.to);
+    assert.ok(after.every((r, i) => i === 0 || r.at <= after[i - 1].at), 'newest first');
+  }
 });

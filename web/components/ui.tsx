@@ -202,3 +202,32 @@ export function Ago({ at, now, className }: { at: number | string; now?: number;
     </time>
   );
 }
+
+/** A description's opening, enough to know what it is: one sentence, or two when the first is a word or two. */
+export function opening(text: string): { first: string; rest: string } {
+  const parts = text.split(/(?<=[.!?])\s+/);
+  const n = parts[0].length < 24 && parts.length > 2 ? 2 : 1;
+  return { first: parts.slice(0, n).join(' '), rest: parts.slice(n).join(' ') };
+}
+
+/**
+ * A long description, digestible: its opening, and the rest behind More for
+ * whoever wants it. Short text shows whole.
+ */
+export function Brief({ text, className = 'settings-note' }: { text: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const { first, rest } = opening(text);
+  return (
+    <p className={className}>
+      {open || !rest ? text : first}
+      {rest && (
+        <>
+          {' '}
+          <button type="button" className="text-button brief-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? t('Less') : t('More')}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}

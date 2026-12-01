@@ -11,6 +11,8 @@ import { NAS_SOURCES } from '../../shared/types.ts';
 import type { BooksData, CalendarData, CarData, DnsData, GlancesData, NasSystem, NutData, PortainerData, TailnetData, UnifiData, HaEntity, ImmichData, ProxmoxData, ScrutinyData, SeerrData, SpeedData, SyncDevice, SyncFolder, SyncthingData, HomeAssistantData, KumaMonitor, KumaState, SourceState, UptimeKumaData } from '../../shared/types.ts';
 import { Spark } from '../components/Spark.tsx';
 import { Empty, Meter, Section } from '../components/ui.tsx';
+import { ConnectOne } from '../components/ConnectOne.tsx';
+import { t as tr } from '../lib/i18n.ts';
 import { useAppearance } from '../lib/appearance.ts';
 import { ago, agoLong, deg, pct, size, uptime } from '../lib/format.ts';
 import { storageLevel, useLimits, useSource, useStore } from '../lib/store.tsx';
@@ -251,7 +253,7 @@ export function WakeWidget() {
   return (
     <Section title="Wake" className="wake">
       {names.length === 0 ? (
-        <Empty>Add machines to WOL_DEVICES to wake them from here.</Empty>
+        <Empty>{tr('No machines to wake yet.')} <ConnectOne sources={['wake']} label={tr('Add one')} /></Empty>
       ) : (
         <ul className="wake-list">
           {names.map((n) => (
@@ -552,6 +554,8 @@ export function BooksWidget() {
 
 // ---------- Notes ----------
 
+const SAMPLE_NOTE = ['Groceries', '- [ ] Milk', '- [x] Coffee', '- [ ] Furnace filter', 'Guest Wi-Fi: on the fridge'].join('\n');
+
 /** A shared note. Lines starting "- [ ]" or "- [x]" are checkboxes you can tick. */
 export function NotesWidget({ id }: { id: string }) {
   const readOnly = !!useStore().snap?.readOnly;
@@ -559,11 +563,14 @@ export function NotesWidget({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
+  const { preview } = useWidget();
+  // A preview with nothing written yet shows what a note looks like, not an empty one.
+  const own = (text: string) => text || (preview ? SAMPLE_NOTE : '');
   const load = () =>
     void fetch('/api/notes')
       .then((r) => r.json())
-      .then((all: Record<string, { text: string }>) => setText(all[id]?.text ?? ''))
-      .catch(() => setText(''));
+      .then((all: Record<string, { text: string }>) => setText(own(all[id]?.text ?? '')))
+      .catch(() => setText(own('')));
   useEffect(() => {
     load();
     const t = setInterval(() => !editing && load(), 30_000);

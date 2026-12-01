@@ -103,6 +103,10 @@ function build(str: Lookup) {
     demo: env.DEMO === '1' || env.DEMO === 'true',
     /** Demo as a fresh install: no catalog, so the first-run welcome shows. */
     demoEmpty: env.DEMO_EMPTY === '1',
+    /** An update whose container doesn't come back healthy puts the previous image back on its own. 0 turns it off. */
+    autoRollback: env.AUTO_ROLLBACK !== '0' && env.AUTO_ROLLBACK !== 'false',
+    /** A public demo starts over this often (minutes): it exits and Docker restarts it on an empty tmpfs. 0 never. */
+    demoResetMinutes: Math.max(0, Math.min(24 * 60, Number(env.DEMO_RESET_MINUTES) || 0)),
     dataDir: str('DATA_DIR') ?? './data',
     catalogPath: str('CATALOG_PATH') ?? './config/services.yaml',
     staticDir: str('STATIC_DIR') ?? './dist/web',
@@ -202,7 +206,7 @@ function build(str: Lookup) {
         ? { url: trimSlash(qbitUrl), username: qbitUser, password: qbitPass }
         : undefined,
     homeassistant: str('HA_URL') && str('HA_TOKEN') ? { url: trimSlash(str('HA_URL')!), token: str('HA_TOKEN')! } : undefined,
-    tessie: str('TESSIE_TOKEN') ? { token: str('TESSIE_TOKEN')!, vin: str('TESSIE_VIN') } : undefined,
+    tessie: str('TESSIE_TOKEN') ? { token: str('TESSIE_TOKEN')!, vin: str('TESSIE_VIN'), car: str('TESSIE_CAR') } : undefined,
     wake: {
       devices: parseDevices(str('WOL_DEVICES')),
       broadcast: str('WOL_BROADCAST') ?? '255.255.255.255',

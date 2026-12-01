@@ -140,8 +140,8 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
           ? { tone: 'warn', text: blind }
           : { tone: 'ok', text: tn(running, 'All quiet. {n} container running.', 'All quiet. {n} containers running.') }
       : { tone: alerts.some((a) => a.level === 'critical') ? 'crit' : 'warn', text: tn(alerts.length, 'One thing needs you.', '{n} things need you.') };
-  // A quiet line leads to what's running, or to the integrations it can't reach.
-  const quietTo = blind ? '/settings?tab=connections' : '/stacks';
+  // A quiet line leads to what's running, or to the connection it can't reach.
+  const quietTo = !dockerOk ? '/settings?tab=connections&setup=docker' : blind ? `/settings?tab=connections${blindIds(snap!).length === 1 ? `&setup=${blindIds(snap!)[0]}` : ''}` : '/stacks';
 
   if (slim) {
     return (
@@ -394,10 +394,14 @@ function Overnight({ now }: { now: number }) {
  */
 const NOT_WATCHING = new Set(['weather', 'calendar', 'books', 'trakt', 'miniflux', 'fastmail']);
 
+/** The sources Patchboard watches through and can't reach. */
+const blindIds = (snap: NonNullable<ReturnType<typeof useStore>['snap']>): string[] =>
+  snap.alerts.filter((a) => a.id.startsWith('src-') && a.source && !NOT_WATCHING.has(a.source)).map((a) => a.source!);
+
 function blindSpot(snap: NonNullable<ReturnType<typeof useStore>['snap']>): string | null {
-  const down = snap.alerts.filter((a) => a.id.startsWith('src-') && !NOT_WATCHING.has(a.source ?? '')).map((a) => snap.sources[a.source as keyof typeof snap.sources]?.label ?? a.source);
+  const down = blindIds(snap).map((id) => snap.sources[id as keyof typeof snap.sources]?.label ?? id);
   if (!down.length) return null;
-  return down.length === 1 ? t("Can't reach {name}.", { name: down[0] }) : t("Can't reach {n} integrations.", { n: count(down.length) });
+  return down.length === 1 ? t("Can't reach {name}.", { name: down[0] }) : t("Can't reach {n} connections.", { n: count(down.length) });
 }
 
 export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
@@ -849,13 +853,27 @@ const changeText: Record<ChangeEvent['kind'], string> = {
   'container.action': 'was sent a command',
 };
 
+/** What someone did on purpose, as opposed to Docker or a crash. */
 const actionText: Record<string, string> = {
-  restart: 'restarted from Patchboard',
-  stop: 'stopped from Patchboard',
-  start: 'started from Patchboard',
-  update: 'updated from Patchboard',
-  rollback: 'rolled back from Patchboard',
+  restart: 'restarted by hand',
+  stop: 'stopped by hand',
+  start: 'started by hand',
+  update: 'updated by hand',
+  rollback: 'rolled back by hand',
+  'auto-rollback': 'rolled back on its own after a failed update',
 };
+
+/** One row per container and happening: the same thing again folds into it, counted, at its newest time. */
+export function foldChanges(changes: ChangeEvent[]): { c: ChangeEvent; text: string; times: number }[] {
+  const rows: { c: ChangeEvent; text: string; times: number }[] = [];
+  for (const c of changes) {
+    const text = c.kind === 'container.action' ? (actionText[c.detail ?? ''] ?? changeText[c.kind]) : c.kind === 'container.restarted' && c.detail === 'updated' ? 'updated' : changeText[c.kind];
+    const same = rows.find((r) => r.c.subject === c.subject && r.text === text);
+    if (same) same.times++;
+    else rows.push({ c, text, times: 1 });
+  }
+  return rows;
+}
 
 export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number }) {
   const { snap } = useStore();
@@ -870,11 +888,12 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
   return (
     <Section title="Changes" className="changes-sec" count="last 48 hours">
       <ul className="changes">
-        {changes.slice(0, limit).map((c) => (
+        {foldChanges(changes).slice(0, limit).map(({ c, text, times }) => (
           <li key={c.id} className={`change change-${c.kind.split('.')[1]} ${c.kind === 'container.stopped' && over(c.subject) ? 'is-over' : ''}`}>
             <Link to={`/c/${c.subject}`}>
               <span className="change-text">
-                <Ident>{c.subject}</Ident> {c.kind === 'container.action' ? (actionText[c.detail ?? ''] ?? changeText[c.kind]) : c.kind === 'container.restarted' && c.detail === 'updated' ? 'updated' : changeText[c.kind]}
+                <Ident>{c.subject}</Ident> {text}
+                {times > 1 && <span className="change-times"> {tn(times, '{n} time', '{n} times')}</span>}
               </span>
               <Ago at={c.at} now={now} />
             </Link>
@@ -899,7 +918,8 @@ function useShelf(items: MergedItem[], limit: number) {
     const el = shelf.current;
     if (!el) return;
     const measure = () => {
-      const w = el.getBoundingClientRect().width / (parseFloat(getComputedStyle(document.body).zoom) || 1);
+      // Layout width: the same under page zoom, and under the gallery's scaled-down previews.
+      const w = el.offsetWidth;
       // A poster column and its gap, as the stylesheet sets them.
       const col = parseFloat(getComputedStyle(el.querySelector('.posters') ?? el).getPropertyValue('--poster-w')) || 138;
       setFit(window.innerWidth > 760 ? Math.max(1, Math.floor((w + 20) / (col + 20))) : null);
@@ -949,6 +969,7 @@ export function NextUp() {
 }
 
 function PosterShelf({ items, now, showServer, fit }: { items: MergedItem[]; now?: number; showServer: boolean; fit?: boolean }) {
+  const { preview } = useWidget();
   const { snap } = useStore();
   // The demo's apps have no address: its posters open the title on TMDB, as its release rows do.
   const hrefOf = (r: MergedItem) => itemHref(r.server, r.id) ?? (snap?.demo ? `https://www.themoviedb.org/search?query=${encodeURIComponent(r.title)}` : undefined);
@@ -964,7 +985,11 @@ function PosterShelf({ items, now, showServer, fit }: { items: MergedItem[]; now
               <Poster title={r.title} thumb={r.thumb} />
               <span className="poster-title">{r.title}</span>
               <span className="poster-sub">
-                {r.subtitle && <Episode text={r.subtitle} />}
+                {r.subtitle && (
+                  <span className="poster-ep">
+                    <Episode text={r.subtitle} />
+                  </span>
+                )}
                 {now !== undefined && <Ago at={r.addedAt} now={now} />}
                 {showServer && <span className="poster-src">{(r.servers ?? [r.server]).map((s) => s.label).join(' + ')}</span>}
               </span>
@@ -983,7 +1008,7 @@ function PosterShelf({ items, now, showServer, fit }: { items: MergedItem[]; now
           );
         })}
       </ul>
-      {nowhere.length > 0 && (
+      {nowhere.length > 0 && !preview && (
         <p className="settings-note poster-hint">
           Give {nowhere.join(' and ')} an address in <Link to="/apps">Edit apps</Link> and these open there.
         </p>
