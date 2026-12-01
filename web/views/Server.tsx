@@ -74,6 +74,8 @@ export function Server() {
   const localName = nas?.hostname ?? (nasSource?.data as NasSystem | null)?.name ?? t('This server');
   const all = [null, ...others];
   const go = (h: string | null) => setParams(h ? { host: h } : {});
+  // Fork: arrows on the right step through the machines, round and round.
+  const stepHost = (d: number) => go(all[(all.indexOf(host) + d + all.length) % all.length]);
   const picker = others.length > 0 && (
     <div className="server-hosts-bar">
       <div className="seg server-hosts" role="tablist" aria-label={t('Server')} onKeyDown={tabKeys}>
@@ -82,6 +84,10 @@ export function Server() {
             {h ?? localName}
           </button>
         ))}
+      </div>
+      <div className="server-hosts-step">
+        <button type="button" className="button button-quiet" aria-label={t('Previous server')} onClick={() => stepHost(-1)}>‹</button>
+        <button type="button" className="button button-quiet" aria-label={t('Next server')} onClick={() => stepHost(1)}>›</button>
       </div>
     </div>
   );

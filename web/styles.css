@@ -3233,6 +3233,11 @@ a.vitals {
   background: var(--warn);
 }
 
+/* Backups: a night that arrived is green, so a red one stands out at a glance. */
+.backup-grid .sq-up {
+  background: var(--ok);
+}
+
 .sq-down {
   background: var(--crit);
 }
@@ -6988,6 +6993,18 @@ a.vw:hover {
   gap: 8px;
   margin: 4px 0 14px;
 }
+/* Fork: the tabs, and on the right two arrows that step through the machines. */
+.server-hosts-bar { display: flex; align-items: center; gap: 8px; }
+.server-hosts-bar .server-hosts { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.server-hosts-step { display: flex; gap: 4px; margin: 4px 0 14px; flex: none; }
+.server-hosts-step .button, .vw-step { min-width: 36px; font-size: 1.2em; line-height: 1; padding: 4px 10px; }
+/* Fork: the home Server widget steps through the machines. */
+.vw-nav { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.vw-host { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vw-dots { display: flex; gap: 4px; }
+.vw-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.vw-dots i.is-on { background: var(--ok); }
+.vw-none { margin: 4px 0; }
 
 .server-hosts-bar .server-hosts {
   display: flex;
@@ -17810,3 +17827,16 @@ html[data-eink] .wd-icon .wd-sun path {
 .wsh .wsh-alert.is-severe text {
   fill: var(--crit) !important;
 }
+/* ---------- Maintenance (fork) ---------- */
+.maint-body { display: grid; gap: 8px; }
+.maint-line { margin: 0; }
+.maint-meta { opacity: 0.7; font-size: 0.9em; margin: 0; }
+.maint-reboot { color: var(--warn); }
+.maint-list { margin: 0; padding-left: 18px; }
+.maint-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.maint-job { border-left: 3px solid var(--line); padding: 4px 10px; }
+.maint-job.is-running { border-color: var(--warn); }
+.maint-job.is-ok { border-color: var(--ok); }
+.maint-job.is-fail { border-color: var(--crit); }
+.maint-out { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto; margin: 6px 0 0; font-size: 0.85em; }
+.maint-fail { color: var(--crit); }
