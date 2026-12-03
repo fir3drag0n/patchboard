@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.22.1 (2026-12-03)
 
 - **Paperless-ngx 3 connects:** Patchboard asked for an API version that
   Paperless-ngx 3.0 retired, so the connection failed with "HTTP 406: Invalid
