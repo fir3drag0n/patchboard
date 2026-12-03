@@ -6,6 +6,9 @@
   Paperless-ngx 3.0 retired, so the connection failed with "HTTP 406: Invalid
   version in "Accept" header". It no longer names a version, which works on
   Paperless-ngx 2 and 3 alike. Tested against 2.13, 2.20 and 3.5.
+- **Live checks for contributors:** `node scripts/check-live.mjs paperless`
+  starts real Paperless-ngx releases in throwaway containers and runs the
+  adapter against them. CONTRIBUTING.md explains how to cover another app.
 - **Faster CI:** the fit check runs as eight parallel jobs, one per screen
   size and look, and waits for each page to settle instead of a fixed time.
 
