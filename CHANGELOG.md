@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Paperless-ngx 3 connects:** Patchboard asked for an API version that
+  Paperless-ngx 3.0 retired, so the connection failed with "HTTP 406: Invalid
+  version in "Accept" header". It no longer names a version, which works on
+  Paperless-ngx 2 and 3 alike. Tested against 2.13, 2.20 and 3.5.
 - **Faster CI:** the fit check runs as eight parallel jobs, one per screen
   size and look, and waits for each page to settle instead of a fixed time.
 

@@ -57,16 +57,25 @@ export function bazarrAdapter(): Adapter<ArrData> {
   };
 }
 
+/**
+ * Paperless-ngx counts. The Accept header names no API version: Paperless
+ * answers 406 to a version it has retired (3.0 dropped every version below 9)
+ * and to one it does not know yet, and no single number suits both 2.x and
+ * 3.x. Without one it serves its own default, and the statistics fields read
+ * here are the same in every version.
+ */
+export async function fetchPaperless(url: string, key: string): Promise<PaperlessData> {
+  const s = await getJson<{ documents_total?: number; documents_inbox?: number | null }>(`${url}/api/statistics/`, { headers: { Authorization: `Token ${key}`, Accept: 'application/json' } });
+  return { total: s.documents_total ?? 0, inbox: s.documents_inbox ?? 0, webUrl: url };
+}
+
 export function paperlessAdapter(): Adapter<PaperlessData> {
   const { url, key } = config.paperless!;
   return {
     id: 'paperless',
     label: 'Paperless-ngx',
     intervalMs: 5 * MINUTE,
-    async fetch() {
-      const s = await getJson<{ documents_total?: number; documents_inbox?: number | null }>(`${url}/api/statistics/`, { headers: { Authorization: `Token ${key}`, Accept: 'application/json; version=5' } });
-      return { total: s.documents_total ?? 0, inbox: s.documents_inbox ?? 0, webUrl: url };
-    },
+    fetch: () => fetchPaperless(url, key),
   };
 }
 
