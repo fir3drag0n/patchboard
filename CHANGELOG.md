@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.22.2 (2026-12-03)
 
 - **Emby shows what you watched:** Emby 4.8 and later leave the date of a
   play out of a list unless the request names it, so the watched list stayed
