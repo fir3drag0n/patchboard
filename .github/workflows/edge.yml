@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   image:
+    if: github.repository == 'sourpatchdad/patchboard' # Fork: nicht ausführen (fork-upstream-sync.yml baut)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   cleanup:
+    if: github.repository == 'sourpatchdad/patchboard' # Fork: nicht ausführen (fork-upstream-sync.yml baut)
     runs-on: ubuntu-latest
     steps:
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0

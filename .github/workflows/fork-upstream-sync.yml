@@ -1,0 +1,215 @@
+# Fork fir3drag0n/patchboard: Upstream-Releases automatisch einmergen, testen, Image nach GHCR bauen.
+# Doku: projects/patchboard/plan.md (Abschnitt „Auto-Update-Pipeline“).
+# Die Upstream-Workflows (edge/release/cleanup/prune/codeql) sind im Fork per `if:` abgeschaltet.
+name: Fork Upstream-Sync und Image
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Image auch ohne neuen Upstream-Stand bauen'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+# Nie zwei Läufe gleichzeitig, laufende nicht abbrechen (kein halber Merge/Push).
+concurrency:
+  group: fork-upstream-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+
+env:
+  UPSTREAM_REPO: sourpatchdad/patchboard
+  IMAGE: ghcr.io/fir3drag0n/patchboard-fir3drag0n
+
+jobs:
+  sync:
+    # Nur Fork; bei push auf main wird nicht gemergt, nur gebaut.
+    if: github.repository == 'fir3drag0n/patchboard' && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          # Optionales Secret SYNC_TOKEN (PAT mit Rechten contents + workflow): nötig, wenn ein Upstream-Merge
+          # Dateien in .github/workflows ändert – das GITHUB_TOKEN darf das nicht pushen.
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Neueste Upstream-Release ermitteln
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # „latest“ der GitHub-API = neueste veröffentlichte Release ohne Pre-Release/Entwurf
+          TAG=$(gh api "repos/$UPSTREAM_REPO/releases/latest" --jq .tag_name)
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unerwarteter Tag '$TAG'"; exit 1
+          fi
+          git remote add upstream "https://github.com/$UPSTREAM_REPO.git"
+          git fetch --no-tags upstream "refs/tags/$TAG:refs/tags/$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$TAG" HEAD; then
+            echo "Upstream $TAG ist schon in main enthalten."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge versuchen
+        id: merge
+        if: steps.rel.outputs.needed == 'true'
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "patchboard-fork-bot"
+          git config user.email "patchboard-fork-bot@users.noreply.github.com"
+          if git merge --no-ff -m "Merge upstream $TAG into fork" "$TAG"; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "conflict=true" >> "$GITHUB_OUTPUT"
+          git merge --abort || true
+          git reset --hard origin/main
+          BR="upstream-sync/$TAG"
+          # Neuer Branch mit dem Upstream-Stand; ein vorhandener wird nie überschrieben (kein Force-Push).
+          if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then
+            echo "Branch $BR existiert schon."
+          else
+            git push origin "refs/tags/$TAG^{commit}:refs/heads/$BR"
+          fi
+          if [ -z "$(gh pr list --head "$BR" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --base main --head "$BR" \
+              --title "Upstream $TAG: Konflikte von Hand lösen" \
+              --body "Der automatische Merge von Upstream $TAG in main hat Konflikte. Der Branch enthält den reinen Upstream-Stand.
+
+          Lösen (lokal, kein Force-Push):
+          \`git fetch origin && git checkout main && git merge origin/$BR\`, Konflikte lösen, Tests laufen lassen, \`git push origin main\`.
+
+          Release-Notes: https://github.com/$UPSTREAM_REPO/releases/tag/$TAG"
+          fi
+          echo "::error::Merge von Upstream $TAG hat Konflikte – PR angelegt, bitte von Hand lösen."
+          exit 1
+
+      - uses: actions/setup-node@v4
+        if: steps.rel.outputs.needed == 'true'
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Abhängigkeiten, Typecheck, Build
+        if: steps.rel.outputs.needed == 'true'
+        run: |
+          npm ci
+          npx tsc -b --noEmit
+          npm run build
+
+      - name: Tests (nur der bekannte SIGTERM-Test darf fehlschlagen)
+        if: steps.rel.outputs.needed == 'true'
+        env:
+          DATA_DIR: ./data-test
+          DOCS_PATH: server/test/fixtures
+          LOGS_PATH: server/test/fixtures
+          CHECK_DOMAINS: example.org
+        run: |
+          # Wie `npm test`, aber zusätzlich JUnit-XML, damit fehlgeschlagene Tests einzeln auswertbar sind.
+          set +e
+          node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=junit.xml \
+            "server/test/*.test.ts"
+          echo "node-Exit: $?"
+          set -e
+          python3 - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          ERLAUBT = "SIGTERM stops Patchboard cleanly"
+          try:
+              root = ET.parse("junit.xml").getroot()
+          except Exception as e:
+              print(f"::error::junit.xml nicht lesbar: {e}"); sys.exit(1)
+          tests = root.findall(".//testcase")
+          if not tests:
+              print("::error::Keine Tests gefunden"); sys.exit(1)
+          # Fehlschlag = Kindelement failure/error (Testfälle) bzw. gleichnamiges Attribut
+          schlecht = [t.get("name", "?") for t in tests
+                      if t.find("failure") is not None or t.find("error") is not None
+                      or t.get("failure") is not None or t.get("error") is not None]
+          print(f"{len(tests)} Tests, {len(schlecht)} fehlgeschlagen")
+          echt = [n for n in schlecht if ERLAUBT not in n]
+          for n in schlecht:
+              print(("ERLAUBT  " if ERLAUBT in n else "FEHLER   ") + n)
+          sys.exit(1 if echt else 0)
+          PY
+
+      - name: Nach main pushen
+        id: push
+        if: steps.rel.outputs.needed == 'true'
+        run: |
+          git push origin HEAD:main
+          {
+            echo "pushed=true"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    # Nach erfolgreichem Sync mit neuem Stand, bei push auf main, oder auf Wunsch. Nie nach rotem Sync.
+    if: >-
+      always() && github.repository == 'fir3drag0n/patchboard' &&
+      needs.sync.result != 'failure' && needs.sync.result != 'cancelled' &&
+      (github.event_name == 'push' ||
+       needs.sync.outputs.pushed == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.force_build))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.sync.outputs.sha || github.sha }}
+
+      - name: Version und Tags bestimmen
+        id: v
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          SHA=$(git rev-parse --short=7 HEAD)
+          {
+            echo "ver=$VER"
+            echo "sha=$SHA"
+            echo "label=$VER+fir3drag0n.$SHA"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: slim
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            PATCHBOARD_BUILD=fir3drag0n.${{ steps.v.outputs.sha }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ steps.v.outputs.ver }}-fir3drag0n.${{ steps.v.outputs.sha }}
+            ${{ env.IMAGE }}:sha-${{ steps.v.outputs.sha }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.v.outputs.label }}
+            org.opencontainers.image.source=https://github.com/fir3drag0n/patchboard
+            org.opencontainers.image.revision=${{ steps.v.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
