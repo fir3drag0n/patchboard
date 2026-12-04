@@ -5,6 +5,14 @@
 - **Emby shows what you watched:** Emby 4.8 and later leave the date of a
   play out of a list unless the request names it, so the watched list stayed
   empty. Patchboard now asks for it. Tested against Emby 4.7 and 4.10.
+- **Healthchecks tells a failed job from a quiet one:** a job that pinged
+  /fail still read as "missed its check-in", because Healthchecks sends no
+  next ping time for a check that is down. Patchboard now judges by the
+  check's own period and grace: still inside them, the job "reported a
+  failure". A check on a cron schedule has no period, so it reads as a missed
+  check-in either way.
+- **Healthchecks with a read-write key:** every check got the same id, so
+  they stood in for one another. Each now has its own.
 
 ## 1.22.1 (2026-12-03)
 

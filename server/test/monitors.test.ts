@@ -43,19 +43,28 @@ test('Healthchecks: late is pending, paused is maintenance, down is down', () =>
   assert.deepEqual(m.map((x) => x.status), ['down', 'pending', 'maintenance', 'up']);
   assert.equal(m[0].since, Date.parse('2026-11-05T03:00:00Z'));
   assert.equal(m[0].id, 'hc-a1');
+  // A read-write key sends a uuid and an empty slug, and no unique_key: each check still gets its own id.
+  const full = fromHealthchecks([{ name: 'Backups', slug: '', uuid: '28817cc5-0001', status: 'up' }, { name: 'Certbot', slug: '', uuid: '28817cc5-0002', status: 'up' }]);
+  assert.deepEqual(full.map((x) => x.id), ['hc-28817cc5-0001', 'hc-28817cc5-0002']);
 });
 
 test('Healthchecks: a job that pinged /fail on time reported a failure; a quiet one missed its check-in', () => {
   const now = Date.parse('2026-11-29T20:00:00Z');
-  const [failed, quiet] = fromHealthchecks(
+  // As Healthchecks 2.10 and 5.0 answer: a down check has no next_ping, however
+  // it went down, so only the last ping and the check's own period tell the two apart.
+  const [failed, quiet, cron] = fromHealthchecks(
     [
-      { name: 'container-health', status: 'down', last_ping: '2026-11-29T19:53:00Z', next_ping: '2026-11-29T20:03:00Z', grace: 1200, unique_key: 'f' },
-      { name: 'Backups', status: 'down', last_ping: '2026-11-28T02:15:00Z', next_ping: '2026-11-29T02:15:00Z', grace: 3600, unique_key: 'q' },
+      { name: 'container-health', status: 'down', last_ping: '2026-11-29T19:53:00Z', next_ping: null, timeout: 600, grace: 1200, unique_key: 'f' },
+      { name: 'Backups', status: 'down', last_ping: '2026-11-28T02:15:00Z', next_ping: null, timeout: 86400, grace: 3600, unique_key: 'q' },
+      { name: 'Nightly', status: 'down', last_ping: '2026-11-29T19:59:00Z', next_ping: null, schedule: '0 2 * * *', grace: 3600, unique_key: 'c' },
     ],
     now,
   );
   assert.equal(failed.reported, true);
   assert.equal(quiet.reported, undefined);
+  assert.equal(cron.reported, undefined, 'a cron schedule gives no period to judge by');
+  // Once the deadline passes with no new ping, the job has gone quiet as well.
+  assert.equal(fromHealthchecks([{ name: 'container-health', status: 'down', last_ping: '2026-11-29T19:53:00Z', timeout: 600, grace: 1200, unique_key: 'f' }], now + 1800_001)[0].reported, undefined);
   const alerts = computeAlerts(sources({ healthchecks: { link: 'https://healthchecks.io', monitors: [failed, quiet] } }), catalog);
   assert.deepEqual(alerts.map((a) => a.title), ['container-health reported a failure', 'Backups missed its check-in']);
 });

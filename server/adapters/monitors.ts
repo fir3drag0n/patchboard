@@ -47,10 +47,16 @@ export interface Healthcheck {
   tags?: string;
   status?: string;
   last_ping?: string | null;
-  /** When the next ping is due; with grace (seconds), when the check would go down for silence. */
+  /** Null for a check that is down, so it can't say whether the job failed or went quiet. */
   next_ping?: string | null;
+  /** Seconds between pings. Checks on a cron schedule have `schedule` instead and no timeout. */
+  timeout?: number;
+  schedule?: string;
+  /** Seconds a ping may run late before the check goes down. */
   grace?: number;
+  /** What a read-only key identifies a check by. A read-write key sends `uuid` instead. */
   unique_key?: string;
+  uuid?: string;
   ping_url?: string;
 }
 
@@ -60,15 +66,19 @@ const HC_STATE: Record<string, KumaState> = { up: 'up', started: 'up', grace: 'p
  * A check is a job that should ping in on time: late (grace) waits, down is down.
  * Down comes two ways, and they mean different things: the job went quiet, or it
  * pinged /fail on time. Still inside its deadline means the job said so itself.
+ * The deadline is the last ping plus the period and the grace: Healthchecks
+ * sends no `next_ping` for a check that is down, whichever way it got there.
+ * A check on a cron schedule has no period to add, so it reads as quiet.
  */
 export function fromHealthchecks(rows: Healthcheck[], now = Date.now()): KumaMonitor[] {
   return rows.map((c) => {
     const status = HC_STATE[c.status ?? ''] ?? 'unknown';
     const last = c.last_ping ? Date.parse(c.last_ping) : undefined;
-    const due = c.next_ping ? Date.parse(c.next_ping) + (c.grace ?? 0) * 1000 : NaN;
-    const reported = status === 'down' && last != null && now < due;
+    const due = last != null && c.timeout != null ? last + (c.timeout + (c.grace ?? 0)) * 1000 : NaN;
+    const reported = status === 'down' && now < due;
     return {
-      id: `hc-${c.unique_key ?? c.slug ?? c.name}`,
+      // A check with no slug sends an empty one, which is no id at all.
+      id: `hc-${c.unique_key || c.uuid || c.slug || c.name}`,
       name: c.name || c.slug || 'check',
       group: c.tags ?? '',
       status,
