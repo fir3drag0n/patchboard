@@ -275,7 +275,7 @@ export const INTEGRATIONS: Integration[] = [
     name: 'Speedtest Tracker',
     adds: 'An Internet widget: the latest download, upload and ping, with the last day as a line. A failed test, or one under the thresholds you set in Speedtest Tracker, shows in Needs attention.',
     env: ['SPEEDTEST_URL', 'SPEEDTEST_TOKEN'],
-    where: 'Speedtest Tracker 1.0 or newer: your profile, API tokens, create one with Read results.',
+    where: 'Speedtest Tracker 1.1 or newer: your profile, API tokens, create one with Read results.',
     source: true,
   },
   {

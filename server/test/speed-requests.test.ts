@@ -159,3 +159,14 @@ test('Overseerr: asking sends every season of a show, and a refusal comes back i
   await assert.rejects(ask('movie', 200), /already exists/);
   assert.deepEqual(asked.at(-1), { mediaType: 'movie', mediaId: 200 });
 });
+
+test('Speedtest Tracker: a time with no zone is UTC, and the page size goes under both of its names', () => {
+  // What 1.1.0 and 1.15.3 send: "2026-12-04 01:14:33", UTC. Read in local time it lands hours off wherever TZ is set.
+  assert.equal(st.stTime('2026-12-04 01:14:33'), Date.UTC(2026, 11, 4, 1, 14, 33));
+  assert.equal(st.stTime('2026-12-04T01:14:33Z'), Date.UTC(2026, 11, 4, 1, 14, 33));
+  assert.equal(st.stTime('2026-12-03T19:14:33-06:00'), Date.UTC(2026, 11, 4, 1, 14, 33));
+  assert.equal(st.toRun({ id: 1, download: 1, upload: 1, created_at: '2026-12-04 01:14:33' })?.at, Date.UTC(2026, 11, 4, 1, 14, 33));
+  // 1.15 honors page[size] and 1.1 only the pair; "per.page" got each release's default of 25 or 30.
+  const q = new URLSearchParams(st.ST_RESULTS.split('?')[1]);
+  assert.deepEqual([q.get('per_page'), q.get('page[size]'), q.get('sort')], ['48', '48', '-created_at']);
+});
