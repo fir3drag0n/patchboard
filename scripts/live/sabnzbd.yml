@@ -1,0 +1,37 @@
+# Throwaway SABnzbd instances for `node scripts/check-live.mjs sabnzbd`.
+# They answer on this machine only, have no news server to download from and
+# hold nothing but paused test jobs whose articles do not exist.
+# The API key below protects nothing: never reuse it.
+x-sabnzbd: &sabnzbd
+  restart: "no"
+  configs:
+    - source: known-key
+      target: /custom-cont-init.d/10-known-key
+      # Compose warns that it ignores this outside Swarm, yet it applies it,
+      # and the current image skips a script that is not executable.
+      mode: 0755
+
+services:
+  # The last 3.x release. 4.0 reworked the queue and history answers, so this
+  # guards the fields the adapter reads on installs that never moved up.
+  old:
+    <<: *sabnzbd
+    image: lscr.io/linuxserver/sabnzbd:3.7.2
+    ports: ["127.0.0.1:38210:8080"]
+
+  # Whatever SABnzbd released last, pulled fresh.
+  latest:
+    <<: *sabnzbd
+    image: lscr.io/linuxserver/sabnzbd:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38211:8080"]
+
+configs:
+  # SABnzbd makes up its own key on first start. The image runs this before
+  # that, so the check knows the key. SABnzbd rewrites its settings file, so
+  # the file itself cannot be mounted read-only in its place.
+  known-key:
+    content: |
+      #!/bin/bash
+      printf '[misc]\napi_key = patchboard-live-check\n' > /config/sabnzbd.ini
+      chown abc:abc /config/sabnzbd.ini

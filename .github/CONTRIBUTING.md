@@ -36,6 +36,27 @@ CI runs these checks, builds the image, scans history for committed keys,
 and fails when code changes without a CHANGELOG.md entry. The pull request
 template has the rest of the checklist.
 
+### Checking against the real app
+
+A fixture proves the mapping. It can't tell you the app still answers the
+request, and that is what breaks when an app retires an API version.
+`scripts/check-live.mjs` starts the real app in throwaway containers on your
+machine, fills it with known data, runs the adapter and compares.
+
+```sh
+node scripts/check-live.mjs paperless          # start, check, remove
+node scripts/check-live.mjs paperless --keep   # leave it running to look at
+```
+
+It needs Docker and is not part of CI. Run it when you change an adapter it
+covers; `scripts/live/` lists them, each on an older release and the latest.
+With no name it runs them all, which takes about ten minutes once the images
+are pulled.
+To cover another app, add two files to `scripts/live/`: `<name>.yml`, a
+compose file whose ports bind to `127.0.0.1`, and `<name>.mjs`, which exports
+the addresses to test, a readiness probe and the check itself.
+`scripts/live/paperless.mjs` is the example to copy.
+
 House rules:
 
 - **The server runs TypeScript directly** on Node 24. Only erasable syntax
@@ -81,7 +102,8 @@ example. A new one touches these files:
 7. **`server/demo.ts`:** invented data in the same shape. Demo mode has to
    keep working.
 8. **`server/test/<name>.test.ts`:** the mapping, against a fixture shaped
-   like the app's real response.
+   like the app's real response. If the app runs in a container, a live
+   check in `scripts/live/` (above) is welcome too.
 9. **A place on screen:** a widget (below), a line in Needs attention
    (`server/alerts.ts`), or both.
 

@@ -1,0 +1,41 @@
+# Throwaway Gitea and Forgejo instances for `node scripts/check-live.mjs gitea`.
+# They answer on this machine only and hold two test users and three small
+# repositories. The check creates the users with the password
+# patchboard-live-check, which protects nothing: never reuse it.
+x-forge: &forge
+  restart: "no"
+x-gitea: &gitea-settings
+  # Skips the install page, so the command line can create the first user.
+  GITEA__security__INSTALL_LOCK: "true"
+  GITEA__database__DB_TYPE: sqlite3
+  GITEA__server__OFFLINE_MODE: "true"
+x-forgejo: &forgejo-settings
+  FORGEJO__security__INSTALL_LOCK: "true"
+  FORGEJO__database__DB_TYPE: sqlite3
+  FORGEJO__server__OFFLINE_MODE: "true"
+
+services:
+  # Whatever Gitea released last, pulled fresh.
+  gitea:
+    <<: *forge
+    image: docker.io/gitea/gitea:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38220:3000"]
+    environment: *gitea-settings
+
+  # Forgejo publishes no `latest` tag, only one per major release. Raise this
+  # number when a new major comes out.
+  forgejo:
+    <<: *forge
+    image: codeberg.org/forgejo/forgejo:17
+    pull_policy: always
+    ports: ["127.0.0.1:38221:3000"]
+    environment: *forgejo-settings
+
+  # The oldest long-term-support line of Forgejo, cut from Gitea 1.21 and 1.22
+  # just after the hard fork. It stands for both projects as they were then.
+  forgejo-old:
+    <<: *forge
+    image: codeberg.org/forgejo/forgejo:7.0.16
+    ports: ["127.0.0.1:38222:3000"]
+    environment: *forgejo-settings

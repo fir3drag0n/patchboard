@@ -1,0 +1,33 @@
+# Throwaway Uptime Kuma instances for `node scripts/check-live.mjs uptimekuma`.
+# They answer on this machine only and watch nothing but the small web server
+# beside them. The check creates the sign-in admin with the password
+# patchboard-live-check. It protects nothing: never reuse it.
+x-kuma: &kuma
+  restart: "no"
+  depends_on: [web]
+  environment:
+    # Not UTC on purpose: Kuma sends heartbeat times without a zone, and the
+    # adapter has to read them as UTC whatever the container's clock says.
+    TZ: America/Chicago
+    # Version 2 asks which database to use before anything else; this answers.
+    UPTIME_KUMA_DB_TYPE: sqlite
+
+services:
+  # What the monitors point at: it answers 200 on port 80 and nothing on 81.
+  web:
+    image: traefik/whoami:v1.11
+    restart: "no"
+
+  # The last 1.x release. Version 2 rebuilt the server and its database.
+  old:
+    <<: *kuma
+    image: louislam/uptime-kuma:1.23.16
+    ports: ["127.0.0.1:38247:3001"]
+
+  # The newest 2.x, pulled fresh, so a change upstream shows here before a
+  # user reports it. Not `latest`: that tag still points at 1.x.
+  latest:
+    <<: *kuma
+    image: louislam/uptime-kuma:2
+    pull_policy: always
+    ports: ["127.0.0.1:38246:3001"]

@@ -1,0 +1,21 @@
+# Throwaway Emby servers for `node scripts/check-live.mjs emby`. They answer
+# on this machine only and hold one generated three-second film. The check
+# creates the admin with the password patchboard-live-check, which protects
+# nothing: never reuse it.
+x-emby: &emby
+  restart: "no"
+
+services:
+  # The last 4.7 release. From 4.8 on, a list of items leaves out when each was
+  # last played unless the request asks for it, so the two lines differ.
+  old:
+    <<: *emby
+    image: docker.io/emby/embyserver:4.7.14.0
+    ports: ["127.0.0.1:38232:8096"]
+
+  # Whatever Emby released last, pulled fresh.
+  latest:
+    <<: *emby
+    image: docker.io/emby/embyserver:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38233:8096"]

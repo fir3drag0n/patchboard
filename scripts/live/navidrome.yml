@@ -1,0 +1,29 @@
+# Throwaway Navidrome instances for `node scripts/check-live.mjs navidrome`.
+# They answer on this machine only and hold two generated beeps. The check
+# creates the admin with the password patchboard-live-check, which protects
+# nothing: never reuse it.
+x-navidrome: &navidrome
+  restart: "no"
+  # Root, so the check can write its two tracks into the image's /music.
+  user: "0:0"
+  environment:
+    ND_LOGLEVEL: warn
+    # Nothing here should phone out for artwork or biographies.
+    ND_ENABLEEXTERNALSERVICES: "false"
+    ND_ENABLEINSIGHTSCOLLECTOR: "false"
+    ND_SCANSCHEDULE: "0"
+    ND_SCANNER_SCHEDULE: "0"
+
+services:
+  # The last release before 0.55 rewrote the scanner and the library tables.
+  old:
+    <<: *navidrome
+    image: docker.io/deluan/navidrome:0.54.5
+    ports: ["127.0.0.1:38224:4533"]
+
+  # Whatever Navidrome released last, pulled fresh.
+  latest:
+    <<: *navidrome
+    image: docker.io/deluan/navidrome:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38225:4533"]

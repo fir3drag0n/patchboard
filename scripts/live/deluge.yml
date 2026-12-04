@@ -1,0 +1,22 @@
+# Throwaway Deluge instances for `node scripts/check-live.mjs deluge`.
+# They answer on this machine only and hold nothing but tiny test torrents
+# that no tracker or peer knows about.
+# Deluge starts with the password "deluge" and the check changes it to
+# "patchboard-live-check". Neither protects anything: never reuse them.
+services:
+  # The 2.0 line, which long-term distributions shipped for years and many
+  # installs never left. It is the oldest release this image still publishes.
+  old:
+    image: lscr.io/linuxserver/deluge:2.0.5
+    restart: "no"
+    ports: ["127.0.0.1:38205:8112"]
+    # This image expects a volume here and has no folder without one. Deluge
+    # then marks every torrent "Permission denied". Memory will do.
+    tmpfs: ["/downloads:uid=911,gid=911"]
+
+  # Whatever Deluge released last, pulled fresh.
+  latest:
+    image: lscr.io/linuxserver/deluge:latest
+    pull_policy: always
+    restart: "no"
+    ports: ["127.0.0.1:38206:8112"]

@@ -101,3 +101,14 @@ test('posters proxy by id only, with the key in a header', async () => {
   await assert.rejects(adapter.mediaImage('jellyfin', '../../System/Info'), /Bad image id/);
   await assert.rejects(adapter.mediaImage('jellyfin', 'a?api_key=x'), /Bad image id/);
 });
+
+test('Emby is asked for the date of a play, which 4.8 and later leave out of a list; Jellyfin is not', () => {
+  // Emby 4.10 answers the watched list with UserData { PlayCount: 0, Played: true } and no date unless it is named.
+  assert.match(adapter.playedQuery('emby'), /[?&]Fields=[^&]*\bUserDataLastPlayedDate\b/);
+  assert.doesNotMatch(adapter.playedQuery('jellyfin'), /UserDataLastPlayedDate/);
+  for (const kind of ['emby', 'jellyfin'] as const) assert.match(adapter.playedQuery(kind), /^SortBy=DatePlayed&SortOrder=Descending&Filters=IsPlayed&/);
+  // A play with no date has no place in a list sorted by when: it is left out, not shown at 1970.
+  const items = [{ Id: 'a', Name: 'Seen', Type: 'Movie', UserData: { LastPlayedDate: '2026-12-04T01:30:58.0000000Z' } }, { Id: 'b', Name: 'No date', Type: 'Movie', UserData: {} }];
+  const plays = adapter.toPlays('emby', items as Parameters<typeof adapter.toPlays>[1], 'sam');
+  assert.deepEqual(plays.map((p) => [p.title, p.at]), [['Seen', Date.parse('2026-12-04T01:30:58Z')]]);
+});

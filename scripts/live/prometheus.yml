@@ -1,0 +1,85 @@
+# Throwaway Prometheus and Alertmanager servers for
+# `node scripts/check-live.mjs prometheus`. They answer on this machine only,
+# scrape nothing but themselves and one address that does not exist, and
+# notify nobody: Alertmanager keeps its stock do-nothing receiver.
+x-prometheus: &prometheus
+  restart: "no"
+  depends_on: [alertmanager]
+  configs:
+    - source: prometheus
+      target: /etc/prometheus/prometheus.yml
+    - source: rules
+      target: /etc/prometheus/live-check.rules.yml
+
+services:
+  # The 2.x long-term-support line. Prometheus 3 changed defaults and dropped
+  # old flags, so the release before it is the one worth holding on to.
+  two:
+    <<: *prometheus
+    image: docker.io/prom/prometheus:v2.53.5
+    ports: ["127.0.0.1:38267:9090"]
+
+  # Whatever Prometheus released last, pulled fresh, so a change upstream
+  # shows here before a user reports it.
+  latest:
+    <<: *prometheus
+    image: docker.io/prom/prometheus:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38266:9090"]
+
+  # PROMETHEUS_URL may point here instead. Both Prometheus servers send it
+  # the same alerts, which it counts once.
+  alertmanager:
+    image: docker.io/prom/alertmanager:latest
+    pull_policy: always
+    restart: "no"
+    ports: ["127.0.0.1:38268:9093"]
+
+configs:
+  prometheus:
+    content: |
+      global:
+        scrape_interval: 5s
+        evaluation_interval: 5s
+      rule_files:
+        - /etc/prometheus/live-check.rules.yml
+      alerting:
+        alertmanagers:
+          - static_configs:
+              - targets: ["alertmanager:9093"]
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: ["localhost:9090"]
+        # .invalid never resolves, so this target is down for good.
+        - job_name: gone
+          static_configs:
+            - targets: ["gone.invalid:9100"]
+
+  # One alert that always fires, one for the target that is down, and one
+  # that waits an hour and so stays pending: the adapter has to leave it out.
+  rules:
+    content: |
+      groups:
+        - name: live-check
+          rules:
+            - alert: LiveCheckFiring
+              expr: vector(1)
+              labels:
+                severity: critical
+              annotations:
+                summary: Live check firing
+                description: Raised on purpose by the Patchboard live check
+            - alert: LiveCheckTargetDown
+              expr: up == 0
+              labels:
+                severity: warning
+              annotations:
+                summary: "Target {{ $$labels.instance }} is down"
+            - alert: LiveCheckPending
+              expr: vector(1)
+              for: 1h
+              labels:
+                severity: critical
+              annotations:
+                summary: Live check pending

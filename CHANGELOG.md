@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.22.2 (2026-12-03)
+
+- **Emby shows what you watched:** Emby 4.8 and later leave the date of a
+  play out of a list unless the request names it, so the watched list stayed
+  empty. Patchboard now asks for it. Tested against Emby 4.7 and 4.10.
+- **Healthchecks tells a failed job from a quiet one:** a job that pinged
+  /fail still read as "missed its check-in", because Healthchecks sends no
+  next ping time for a check that is down. Patchboard now judges by the
+  check's own period and grace: still inside them, the job "reported a
+  failure". A check on a cron schedule has no period, so it reads as a missed
+  check-in either way.
+- **Healthchecks with a read-write key:** every check got the same id, so
+  they stood in for one another. Each now has its own.
+- **Speedtest Tracker times and history:** Patchboard read test times in the
+  server's own time zone, hours off on a server with `TZ` set, which put the
+  wrong runs in the last day. It also asked for 48 results in a way Speedtest
+  Tracker ignored, so the line stopped at 25 or 30. Both are fixed. The
+  Connections text now says 1.1 or newer, the first release with the API.
+- **Live checks for 22 more apps:** `node scripts/check-live.mjs` now runs
+  the adapters against real, throwaway copies of AdGuard Home, Deluge, Emby,
+  Gatus, Gitea and Forgejo, Glances, Gotify, Healthchecks, Lidarr, Navidrome,
+  Netdata, ntfy, NZBGet, Pi-hole, Portainer, Prometheus and Alertmanager,
+  Readarr, SABnzbd, Speedtest Tracker, Syncthing, Transmission and Uptime
+  Kuma, each on an older release and the latest. They found the Emby,
+  Healthchecks and Speedtest Tracker problems above.
+
+## 1.22.1 (2026-12-03)
+
+- **Paperless-ngx 3 connects:** Patchboard asked for an API version that
+  Paperless-ngx 3.0 retired, so the connection failed with "HTTP 406: Invalid
+  version in "Accept" header". It no longer names a version, which works on
+  Paperless-ngx 2 and 3 alike. Tested against 2.13, 2.20 and 3.5.
+- **Live checks for contributors:** `node scripts/check-live.mjs paperless`
+  starts real Paperless-ngx releases in throwaway containers and runs the
+  adapter against them. CONTRIBUTING.md explains how to cover another app.
+- **Faster CI:** the fit check runs as eight parallel jobs, one per screen
+  size and look, and waits for each page to settle instead of a fixed time.
+
 ## 1.22.0 (2026-11-29)
 
 Updates you can trust and leave alone, media lists without repeats, and

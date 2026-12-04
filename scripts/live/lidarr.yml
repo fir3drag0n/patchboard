@@ -1,0 +1,25 @@
+# Throwaway Lidarr instances for `node scripts/check-live.mjs lidarr`.
+# They answer on this machine only and hold no music. The API key below
+# protects nothing: never reuse it.
+x-lidarr: &lidarr
+  restart: "no"
+  environment:
+    # Lidarr takes its key from here instead of inventing one, so the check
+    # knows it without reading the config file.
+    LIDARR__AUTH__APIKEY: patchboardlivecheckpatchboardlive
+    LIDARR__LOG__ANALYTICSENABLED: "false"
+    LIDARR__UPDATE__AUTOMATICALLY: "false"
+
+services:
+  # The last 2.x release, before 3.0 moved to .NET 8 and a new plugin system.
+  old:
+    <<: *lidarr
+    image: lscr.io/linuxserver/lidarr:version-2.14.5.4836
+    ports: ["127.0.0.1:38227:8686"]
+
+  # Whatever Lidarr released last, pulled fresh.
+  latest:
+    <<: *lidarr
+    image: lscr.io/linuxserver/lidarr:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38228:8686"]

@@ -129,6 +129,17 @@ export function groupLatest(items: Item[]): Item[] {
 }
 
 /** Items the chosen user finished lately, as plays. */
+/**
+ * What one user played last, newest first. Emby 4.8 and later leave
+ * LastPlayedDate out of a list unless the request names it, and a play
+ * without a date is dropped below, so the list came back empty. Jellyfin
+ * sends the date unasked and its request stays as it was.
+ */
+export function playedQuery(kind: MediaKind): string {
+  const fields = kind === 'emby' ? 'DateCreated,ProductionYear,UserDataLastPlayedDate' : 'DateCreated,ProductionYear';
+  return `SortBy=DatePlayed&SortOrder=Descending&Filters=IsPlayed&Recursive=true&IncludeItemTypes=Movie,Episode&Limit=15&Fields=${fields}`;
+}
+
 export function toPlays(kind: MediaKind, items: Item[], user: string): Play[] {
   return items
     .filter((it) => it.UserData?.LastPlayedDate)
@@ -190,7 +201,7 @@ export function mediaServerAdapter(kind: MediaKind): Adapter<MediaServerData> {
 
   const played = every(5 * 60_000, async () => {
     const uid = await user();
-    const r = await get<{ Items: Item[] }>(kind, `/Users/${uid}/Items?SortBy=DatePlayed&SortOrder=Descending&Filters=IsPlayed&Recursive=true&IncludeItemTypes=Movie,Episode&Limit=15&Fields=DateCreated,ProductionYear`);
+    const r = await get<{ Items: Item[] }>(kind, `/Users/${uid}/Items?${playedQuery(kind)}`);
     return toPlays(kind, r.Items, userName);
   });
   const counts = every(5 * 60_000, async () => toCounts(await get(kind, '/Items/Counts')));

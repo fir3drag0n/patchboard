@@ -26,6 +26,21 @@ export interface StResult {
   } | null;
 }
 
+/**
+ * Speedtest Tracker writes times as "2026-12-04 01:14:33": UTC with no zone.
+ * Date.parse reads that in this machine's zone, hours off wherever TZ is set.
+ */
+export function stTime(t: string): number {
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : `${t.replace(' ', 'T')}Z`);
+}
+
+/**
+ * Two days of hourly tests. The page size goes under both names because
+ * releases differ: 1.15 takes `page[size]`, 1.1 only the two together, and
+ * any of them given a name it does not know sends its default of 25 or 30.
+ */
+export const ST_RESULTS = '/api/v1/results?per_page=48&page[size]=48&sort=-created_at';
+
 /** Bytes per second to megabits per second, one decimal. */
 const mbps = (bytesPerSec: number) => Math.round((bytesPerSec * 8) / 100_000) / 10;
 
@@ -35,7 +50,7 @@ export function toRun(r: StResult): SpeedRun | null {
   if (down == null || up == null) return null;
   const ping = r.data?.ping?.latency ?? r.ping;
   return {
-    at: Date.parse(r.created_at),
+    at: stTime(r.created_at),
     down: mbps(down),
     up: mbps(up),
     ping: ping != null ? Math.round(ping * 10) / 10 : undefined,
@@ -55,14 +70,14 @@ export function speedtestAdapter(): Adapter<SpeedData> {
     label: 'Speedtest Tracker',
     intervalMs: 5 * MINUTE,
     async fetch() {
-      const list = await getJson<{ data: StResult[] }>(`${url}/api/v1/results?per.page=48&sort=-created_at`, { headers });
+      const list = await getJson<{ data: StResult[] }>(`${url}${ST_RESULTS}`, { headers });
       // Failed runs have no speeds; they count as a failure, not a zero.
       const all = list.data.filter((r) => r.status !== 'failed');
       const runs = all.map(toRun).filter((r): r is SpeedRun => r !== null).sort((a, b) => a.at - b.at);
       const lastAny = list.data[0];
       return {
         latest: runs[runs.length - 1] ?? null,
-        lastFailed: lastAny?.status === 'failed' ? Date.parse(lastAny.created_at) : undefined,
+        lastFailed: lastAny?.status === 'failed' ? stTime(lastAny.created_at) : undefined,
         runs: runs.filter((r) => r.at > Date.now() - 86_400_000),
       };
     },

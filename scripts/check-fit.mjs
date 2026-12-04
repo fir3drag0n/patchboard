@@ -11,7 +11,9 @@
 //     one another control's tap area covers;
 //   - on desktop, a hover that makes anything scroll.
 // `--full` adds a small phone, an iPad on its side, a wall tablet, a 1080p
-// kiosk and the light Paper theme. `--only=/path` checks one page.
+// kiosk and the light Paper theme. `--only=/path` checks one page;
+// `--size=iphone,tablet` and `--look=wide` check those only (CI runs one of
+// each per job, in parallel).
 // FIT_BASE=https://your.patchboard FIT_PASSWORD=... checks a running install
 // instead, with its own look and data. The page may only read there: every
 // request that would change something is blocked.
@@ -25,6 +27,9 @@ import { chromium } from 'playwright-core';
 const args = process.argv.slice(2);
 const full = args.includes('--full');
 const only = args.find((a) => a.startsWith('--only='))?.slice(7);
+const pick = (flag) => args.find((a) => a.startsWith(`--${flag}=`))?.slice(flag.length + 3).split(',');
+const sizeOnly = pick('size');
+const lookOnly = pick('look');
 
 const PAGES = [
   '/', '/server', '/stacks', '/reading', '/upcoming', '/apps', '/logs', '/weather', '/monitor',
@@ -212,13 +217,36 @@ try {
     await ctx.close();
   }
 
-  for (const look of LOOKS) {
-    for (const size of SIZES) {
+  const looks = LOOKS.filter((l) => !lookOnly || lookOnly.includes(l.name));
+  const sizes = SIZES.filter((s) => !sizeOnly || sizeOnly.includes(s.name));
+  assert(looks.length && sizes.length, `no such size or look: ${[...(sizeOnly ?? []), ...(lookOnly ?? [])].join(', ')}`);
+  for (const look of looks) {
+    for (const size of sizes) {
       const ctx = await browser.newContext({ viewport: size.viewport, isMobile: !!size.isMobile, hasTouch: !!size.hasTouch, reducedMotion: 'reduce', storageState: session });
       if (live) await ctx.route('**/*', (route) => (['GET', 'HEAD'].includes(route.request().method()) ? route.continue() : route.abort()));
       if (look.look) await ctx.addInitScript((l) => { try { localStorage.setItem('pb-appearance', JSON.stringify(l)); } catch {} }, look.look);
       const page = await ctx.newPage();
       const errors = [];
+      // Settled: no request in flight (the live stream aside) and the page
+      // unchanged for 100ms, or `cap` ms, whichever comes first. Most pages
+      // settle well before the cap, which is what the old fixed waits were.
+      const inflight = new Set();
+      page.on('request', (r) => { if (!['eventsource', 'websocket'].includes(r.resourceType())) inflight.add(r); });
+      page.on('requestfinished', (r) => inflight.delete(r));
+      page.on('requestfailed', (r) => inflight.delete(r));
+      const settle = async (cap) => {
+        const end = Date.now() + cap;
+        while (Date.now() < end) {
+          if (inflight.size) { await page.waitForTimeout(50); continue; }
+          const still = await page.evaluate(() => new Promise((done) => {
+            let changed = false;
+            const o = new MutationObserver(() => { changed = true; });
+            o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+            setTimeout(() => { o.disconnect(); done(!changed); }, 100);
+          })).catch(() => false);
+          if (still && !inflight.size) return;
+        }
+      };
       page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]));
       const isTouch = !!size.hasTouch;
       for (const path of PAGES) {
@@ -230,7 +258,7 @@ try {
           note(where, ['the page never rendered']);
           continue;
         }
-        await page.waitForTimeout(900);
+        await settle(900);
         note(where, await page.evaluate(inspect, { scope: null, touch: isTouch }));
 
         // Everything a button opens, one at a time, then closed again.
@@ -261,7 +289,7 @@ try {
             await page.evaluate(() => document.querySelectorAll('[data-fit-before]').forEach((el) => delete el.dataset.fitBefore));
             continue;
           }
-          await page.waitForTimeout(450);
+          await settle(450);
           // What appeared floating over the page is the opened panel.
           const panel = await page.evaluate(() => {
             const fresh = [...document.querySelectorAll('body *:not([data-fit-before])')].filter((el) => {
@@ -282,7 +310,7 @@ try {
           if (page.url() !== before) {
             await page.goto(before);
             await rendered(page);
-            await page.waitForTimeout(600);
+            await settle(600);
             continue;
           }
           await page.keyboard.press('Escape');
@@ -318,7 +346,7 @@ try {
 
   const report = [...found].map(([problem, where]) => `${problem}\n    ${[...where].slice(0, 4).join('\n    ')}${where.size > 4 ? `\n    and ${where.size - 4} more` : ''}`);
   assert.deepEqual(report, [], `Fit problems:\n${report.join('\n')}`);
-  console.log(`Fit, taps and hovers pass on ${only ? only.split(',').length : PAGES.length} pages at ${SIZES.length} sizes in ${LOOKS.length} looks.`);
+  console.log(`Fit, taps and hovers pass on ${only ? only.split(',').length : PAGES.length} pages at ${sizeOnly?.length ?? SIZES.length} sizes in ${lookOnly?.length ?? LOOKS.length} looks.`);
 } finally {
   await browser?.close();
   server?.kill();

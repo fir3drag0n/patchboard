@@ -1,0 +1,27 @@
+# Throwaway ntfy servers for `node scripts/check-live.mjs ntfy`. They answer
+# on this machine only, hold nothing but the messages the check sends and
+# forward to no other server. The password in ntfy.mjs protects nothing:
+# never reuse it.
+services:
+  # The last ntfy 1, open to anyone as a home server often is: it has no
+  # access tokens, which came with 2.0.
+  old:
+    image: docker.io/binwiederhier/ntfy:v1.31.0
+    restart: "no"
+    command: ["serve"]
+    ports: ["127.0.0.1:38273:80"]
+    environment:
+      NTFY_CACHE_FILE: /tmp/cache.db
+
+  # Whatever ntfy released last, pulled fresh, and locked down: nobody reads
+  # or publishes without signing in, so the check covers NTFY_TOKEN.
+  latest:
+    image: docker.io/binwiederhier/ntfy:latest
+    pull_policy: always
+    restart: "no"
+    command: ["serve"]
+    ports: ["127.0.0.1:38272:80"]
+    environment:
+      NTFY_CACHE_FILE: /tmp/cache.db
+      NTFY_AUTH_FILE: /tmp/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all

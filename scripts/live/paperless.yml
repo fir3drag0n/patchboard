@@ -1,0 +1,45 @@
+# Throwaway Paperless-ngx instances for `node scripts/check-live.mjs paperless`.
+# They answer on this machine only and hold nothing but three test documents.
+# The password and secret key below protect nothing: never reuse them.
+x-paperless: &paperless
+  depends_on: [broker]
+  restart: "no"
+x-settings: &settings
+  PAPERLESS_SECRET_KEY: patchboard-live-check-not-a-secret
+  PAPERLESS_ADMIN_USER: admin
+  PAPERLESS_ADMIN_PASSWORD: patchboard-live-check
+  PAPERLESS_DBENGINE: sqlite
+
+services:
+  broker:
+    image: docker.io/valkey/valkey:9-alpine
+    restart: "no"
+
+  # API versions 1 to 5, the oldest line this check covers.
+  old:
+    <<: *paperless
+    image: ghcr.io/paperless-ngx/paperless-ngx:2.13.5
+    ports: ["127.0.0.1:38113:8000"]
+    environment:
+      <<: *settings
+      PAPERLESS_REDIS: redis://broker:6379/1
+
+  # The last 2.x release: API versions 1 to 9.
+  two:
+    <<: *paperless
+    image: ghcr.io/paperless-ngx/paperless-ngx:2.20.15
+    ports: ["127.0.0.1:38120:8000"]
+    environment:
+      <<: *settings
+      PAPERLESS_REDIS: redis://broker:6379/2
+
+  # Whatever Paperless-ngx released last, pulled fresh, so a change upstream
+  # shows here before a user reports it.
+  latest:
+    <<: *paperless
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38135:8000"]
+    environment:
+      <<: *settings
+      PAPERLESS_REDIS: redis://broker:6379/3
