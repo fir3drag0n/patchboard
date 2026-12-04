@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Emby shows what you watched:** Emby 4.8 and later leave the date of a
+  play out of a list unless the request names it, so the watched list stayed
+  empty. Patchboard now asks for it. Tested against Emby 4.7 and 4.10.
+
 ## 1.22.1 (2026-12-03)
 
 - **Paperless-ngx 3 connects:** Patchboard asked for an API version that
