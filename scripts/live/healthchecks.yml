@@ -1,0 +1,29 @@
+# Throwaway Healthchecks instances for `node scripts/check-live.mjs healthchecks`.
+# They answer on this machine only, hold a handful of made-up checks and send
+# no mail. The secret key here and the API keys the check creates all say
+# patchboard-live-check. They protect nothing: never reuse them.
+x-healthchecks: &healthchecks
+  restart: "no"
+  environment:
+    SECRET_KEY: patchboard-live-check-not-a-secret
+    ALLOWED_HOSTS: "*"
+    DEBUG: "False"
+    DB: sqlite
+    # Inside the container, so it goes when the container does.
+    DB_NAME: /tmp/hc.sqlite
+    REGISTRATION_OPEN: "False"
+
+services:
+  # The last 2.x release.
+  old:
+    <<: *healthchecks
+    image: healthchecks/healthchecks:v2.10
+    ports: ["127.0.0.1:38251:8000"]
+
+  # Whatever Healthchecks released last, pulled fresh, so a change upstream
+  # shows here before a user reports it.
+  latest:
+    <<: *healthchecks
+    image: healthchecks/healthchecks:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38250:8000"]

@@ -1,0 +1,25 @@
+# Throwaway Glances web servers for `node scripts/check-live.mjs glances`.
+# They answer on this machine only, watch nothing but their own container
+# and have no password to leak.
+x-glances: &glances
+  restart: "no"
+  environment:
+    GLANCES_OPT: -w
+
+services:
+  # The last Glances 3: it serves /api/3 only, with per-refresh network
+  # counters, and plenty of distro packages still ship it.
+  three:
+    <<: *glances
+    image: docker.io/nicolargo/glances:3.4.0.5
+    hostname: live-check-three
+    ports: ["127.0.0.1:38263:61208"]
+
+  # Whatever Glances released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *glances
+    image: docker.io/nicolargo/glances:latest
+    pull_policy: always
+    hostname: live-check-latest
+    ports: ["127.0.0.1:38262:61208"]

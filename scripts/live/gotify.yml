@@ -1,0 +1,23 @@
+# Throwaway Gotify servers for `node scripts/check-live.mjs gotify`. They
+# answer on this machine only and hold nothing but the messages the check
+# sends. The admin password below protects nothing: never reuse it.
+x-gotify: &gotify
+  restart: "no"
+  environment:
+    GOTIFY_DEFAULTUSER_NAME: admin
+    GOTIFY_DEFAULTUSER_PASS: patchboard-live-check
+
+services:
+  # The last Gotify 2, which many installs still run: version 3 is recent.
+  old:
+    <<: *gotify
+    image: docker.io/gotify/server:2.6.3
+    ports: ["127.0.0.1:38274:80"]
+
+  # Whatever Gotify released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *gotify
+    image: docker.io/gotify/server:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38271:80"]

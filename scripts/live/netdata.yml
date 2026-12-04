@@ -1,0 +1,57 @@
+# Throwaway Netdata agents for `node scripts/check-live.mjs netdata`. They
+# answer on this machine only, watch nothing but their own container, send
+# no usage statistics and are claimed to no Netdata Cloud space.
+x-netdata: &netdata
+  restart: "no"
+  environment:
+    DO_NOT_TRACK: "1"
+  configs:
+    - source: alarms
+      target: /etc/netdata/health.d/live-check.conf
+
+services:
+  # The last Netdata 1: version 2 rewrote the agent and its newer APIs, and
+  # the adapter still asks both for /api/v1/alarms.
+  one:
+    <<: *netdata
+    image: docker.io/netdata/netdata:v1.47.5
+    hostname: live-check-one
+    ports: ["127.0.0.1:38265:19999"]
+
+  # Whatever Netdata released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *netdata
+    image: docker.io/netdata/netdata:latest
+    pull_policy: always
+    hostname: live-check-latest
+    ports: ["127.0.0.1:38264:19999"]
+
+configs:
+  # Three alarms on a chart every agent has: one always a warning, one always
+  # critical, and one that never raises and has to stay out.
+  alarms:
+    content: |
+      alarm: live_check_warning
+      on: system.uptime
+      calc: 42
+      every: 5s
+      warn: $$this > 0
+      summary: Live check warning
+      info: Raised on purpose by the Patchboard live check
+
+      alarm: live_check_critical
+      on: system.uptime
+      calc: 43
+      every: 5s
+      crit: $$this > 0
+      summary: Live check critical
+      info: Raised on purpose by the Patchboard live check
+
+      alarm: live_check_quiet
+      on: system.uptime
+      calc: 44
+      every: 5s
+      warn: $$this < 0
+      summary: Live check quiet
+      info: Never raised

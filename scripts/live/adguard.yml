@@ -1,0 +1,48 @@
+# Throwaway AdGuard Home instances for `node scripts/check-live.mjs adguard`.
+# Only the web port is published, on this machine only: nothing on your
+# network can use them as a DNS server. The sign-in is admin with the password
+# patchboard-live-check (the hash below is of that). It protects nothing:
+# never reuse it.
+x-adguard: &adguard
+  restart: "no"
+  configs:
+    - source: seed
+      target: /seed.yaml
+  # AdGuard Home rewrites its own settings file, and a compose config is
+  # read-only, so it starts from a copy. A settings file with a user in it is
+  # also what skips the setup wizard.
+  entrypoint:
+    - /bin/sh
+    - -c
+    - cp /seed.yaml /opt/adguardhome/conf/AdGuardHome.yaml && exec /opt/adguardhome/AdGuardHome --no-check-update -c /opt/adguardhome/conf/AdGuardHome.yaml -w /opt/adguardhome/work
+
+services:
+  # The release that brought the timed pause the widget's Pause button uses.
+  old:
+    <<: *adguard
+    image: adguard/adguardhome:v0.107.29
+    ports: ["127.0.0.1:38243:3000"]
+
+  # Whatever AdGuard Home released last, pulled fresh, so a change upstream
+  # shows here before a user reports it.
+  latest:
+    <<: *adguard
+    image: adguard/adguardhome:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38242:3000"]
+
+configs:
+  seed:
+    # An old layout on purpose: each release upgrades it to its own. Dollar
+    # signs are doubled because compose would read one as a variable.
+    content: |
+      schema_version: 14
+      bind_host: 0.0.0.0
+      bind_port: 3000
+      users:
+        - name: admin
+          password: $$2y$$10$$tRnBSmrObUxZmvwuSVQ23OB1URt4TwxCNUIDA6Oq5BXVEPcBsFkdy
+      dns:
+        bind_hosts:
+          - 0.0.0.0
+        port: 53

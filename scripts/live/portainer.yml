@@ -1,0 +1,125 @@
+# Throwaway Portainer instances for `node scripts/check-live.mjs portainer`.
+# They answer on this machine only. The admin password in portainer.mjs
+# protects nothing: never reuse it.
+#
+# Portainer never sees a real Docker socket here. The `docker` service is a
+# stand-in that answers the few Docker API calls Portainer's snapshot makes,
+# with five made-up containers, so the check knows the exact counts. Ports
+# 2376 and 2377 are the same host again, one per Portainer, and each stops
+# answering when asked for /die, which is how an environment goes down.
+x-portainer: &portainer
+  restart: "no"
+  depends_on: [docker]
+  # Portainer 2.39 and later print a random setup token to the log and want
+  # it back before they make the first admin. A fixed one lets the check send
+  # it; older releases ignore the variable.
+  environment:
+    PORTAINER_SETUP_TOKEN: patchboard-live-check
+
+services:
+  docker:
+    image: docker.io/library/python:3-alpine
+    restart: "no"
+    command: ["python", "-u", "/fake-docker.py"]
+    configs:
+      - source: fake-docker
+        target: /fake-docker.py
+
+  # The last release before 2.20 reworked how Portainer stores snapshots, and
+  # the oldest line still common on NAS app stores.
+  old:
+    <<: *portainer
+    image: docker.io/portainer/portainer-ce:2.19.5
+    ports: ["127.0.0.1:38261:9000"]
+
+  # Whatever Portainer released last, pulled fresh, so a change upstream
+  # shows here before a user reports it.
+  latest:
+    <<: *portainer
+    image: docker.io/portainer/portainer-ce:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38260:9000"]
+
+configs:
+  fake-docker:
+    content: |
+      # A Docker API with nothing behind it: fixed answers for Portainer's snapshot.
+      import json, re, threading
+      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+      def container(n, name, state, status, project):
+          return {
+              "Id": f"{n:064x}", "Names": [f"/{name}"], "Image": "example/live-check:1", "ImageID": "sha256:" + "0" * 64,
+              "Command": "sleep", "Created": 1700000000, "Ports": [], "State": state, "Status": status,
+              "Labels": {"com.docker.compose.project": project} if project else {},
+              "HostConfig": {"NetworkMode": "default"}, "NetworkSettings": {"Networks": {}}, "Mounts": [],
+          }
+
+      # Three running (one of them unhealthy), two stopped, in two compose projects.
+      CONTAINERS = [
+          container(1, "web", "running", "Up 2 hours (healthy)", "shop"),
+          container(2, "db", "running", "Up 2 hours (unhealthy)", "shop"),
+          container(3, "cache", "running", "Up 2 hours", "tools"),
+          container(4, "backup", "exited", "Exited (0) 3 hours ago", "tools"),
+          container(5, "scratch", "exited", "Exited (1) 3 hours ago", None),
+      ]
+      INFO = {
+          "ID": "live-check", "Name": "live-check", "ServerVersion": "27.5.1", "OperatingSystem": "Live check", "OSType": "linux",
+          "Architecture": "x86_64", "NCPU": 2, "MemTotal": 2147483648, "Containers": 5, "ContainersRunning": 3, "ContainersPaused": 0,
+          "ContainersStopped": 2, "Images": 0, "Swarm": {"NodeID": "", "LocalNodeState": "inactive", "ControlAvailable": False},
+          "Plugins": {"Volume": ["local"], "Network": ["bridge"]}, "SecurityOptions": [],
+      }
+      VERSION = {"Version": "27.5.1", "ApiVersion": "1.47", "MinAPIVersion": "1.24", "Os": "linux", "Arch": "amd64", "Components": []}
+
+      class Handler(BaseHTTPRequestHandler):
+          def answer(self, status, body, kind="application/json"):
+              raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+              self.send_response(status)
+              self.send_header("Content-Type", kind)
+              self.send_header("Content-Length", str(len(raw)))
+              self.send_header("Api-Version", "1.47")
+              self.send_header("Ostype", "linux")
+              self.send_header("Docker-Experimental", "false")
+              self.end_headers()
+              if self.command != "HEAD":
+                  self.wfile.write(raw)
+
+          def do_GET(self):
+              path = re.sub(r"^/v\d+\.\d+", "", self.path.split("?")[0])
+              if path == "/die":
+                  self.answer(200, b"bye", "text/plain")
+                  return threading.Thread(target=self.server.shutdown).start()
+              if path == "/_ping":
+                  return self.answer(200, b"OK", "text/plain")
+              if path == "/info":
+                  return self.answer(200, INFO)
+              if path == "/version":
+                  return self.answer(200, VERSION)
+              if path == "/containers/json":
+                  return self.answer(200, CONTAINERS)
+              one = re.fullmatch(r"/containers/([0-9a-f]+)/json", path)
+              if one:
+                  c = next((c for c in CONTAINERS if c["Id"] == one.group(1)), None)
+                  if c:
+                      # Portainer 2.19 reads health from the list's Status text, newer ones from here.
+                      health = re.search(r"\((healthy|unhealthy)\)", c["Status"])
+                      state = {"Status": c["State"], "Running": c["State"] == "running", **({"Health": {"Status": health.group(1), "FailingStreak": 0, "Log": []}} if health else {})}
+                      return self.answer(200, {"Id": c["Id"], "Name": c["Names"][0], "State": state, "Config": {"Labels": c["Labels"], "Env": []}, "HostConfig": {"DeviceRequests": []}, "Mounts": []})
+              if path in ("/images/json", "/networks", "/nodes", "/services", "/tasks"):
+                  return self.answer(200, [])
+              if path == "/volumes":
+                  return self.answer(200, {"Volumes": [], "Warnings": []})
+              self.answer(404, {"message": "the live check stand-in has no such page"})
+
+          do_HEAD = do_GET
+
+          def do_POST(self):
+              self.answer(404, {"message": "the live check stand-in has no such page"})
+
+      def serve(port):
+          with ThreadingHTTPServer(("0.0.0.0", port), Handler) as server:
+              server.serve_forever()
+
+      for port in (2376, 2377):
+          threading.Thread(target=serve, args=(port,)).start()
+      serve(2375)

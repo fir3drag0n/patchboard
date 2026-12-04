@@ -18,6 +18,13 @@
   wrong runs in the last day. It also asked for 48 results in a way Speedtest
   Tracker ignored, so the line stopped at 25 or 30. Both are fixed. The
   Connections text now says 1.1 or newer, the first release with the API.
+- **Live checks for 22 more apps:** `node scripts/check-live.mjs` now runs
+  the adapters against real, throwaway copies of AdGuard Home, Deluge, Emby,
+  Gatus, Gitea and Forgejo, Glances, Gotify, Healthchecks, Lidarr, Navidrome,
+  Netdata, ntfy, NZBGet, Pi-hole, Portainer, Prometheus and Alertmanager,
+  Readarr, SABnzbd, Speedtest Tracker, Syncthing, Transmission and Uptime
+  Kuma, each on an older release and the latest. They found the Emby,
+  Healthchecks and Speedtest Tracker problems above.
 
 ## 1.22.1 (2026-12-03)
 

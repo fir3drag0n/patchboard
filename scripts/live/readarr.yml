@@ -1,0 +1,16 @@
+# A throwaway Readarr for `node scripts/check-live.mjs readarr`. It answers on
+# this machine only and holds no books. The API key below protects nothing:
+# never reuse it.
+services:
+  # Readarr was retired in 2025 and has no stable release. This is the last
+  # build its develop branch published, so there is no `latest` to follow.
+  last:
+    image: docker.io/linuxserver/readarr:0.4.18-develop
+    restart: "no"
+    ports: ["127.0.0.1:38230:8787"]
+    environment:
+      # Readarr takes its key from here instead of inventing one, so the check
+      # knows it without reading the config file.
+      READARR__AUTH__APIKEY: patchboardlivecheckpatchboardlive
+      READARR__LOG__ANALYTICSENABLED: "false"
+      READARR__UPDATE__AUTOMATICALLY: "false"

@@ -1,0 +1,52 @@
+# Throwaway Gatus instances for `node scripts/check-live.mjs gatus`.
+# They answer on this machine only and watch nothing but the small web server
+# beside them. Gatus needs no key, so there is no secret here.
+x-gatus: &gatus
+  restart: "no"
+  depends_on: [web]
+  configs:
+    - source: endpoints
+      target: /config/config.yaml
+
+services:
+  # What the endpoints point at: it answers 200 on every path.
+  web:
+    image: traefik/whoami:v1.11
+    restart: "no"
+
+  # The last release before Gatus 5.
+  old:
+    <<: *gatus
+    image: twinproduction/gatus:v4.3.2
+    ports: ["127.0.0.1:38245:8080"]
+
+  # Whatever Gatus released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *gatus
+    image: twinproduction/gatus:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38244:8080"]
+
+configs:
+  endpoints:
+    # Quotes keep [STATUS] from reading as a YAML list.
+    content: |
+      endpoints:
+        - name: Web
+          group: live
+          url: http://web/
+          interval: 5s
+          conditions:
+            - "[STATUS] == 200"
+        - name: Wrong status
+          group: live
+          url: http://web/
+          interval: 5s
+          conditions:
+            - "[STATUS] == 418"
+        - name: Nothing listening
+          url: http://web:81/
+          interval: 5s
+          conditions:
+            - "[STATUS] == 200"

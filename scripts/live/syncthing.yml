@@ -1,0 +1,28 @@
+# Throwaway Syncthing nodes for `node scripts/check-live.mjs syncthing`. They
+# answer on this machine only and hold one 4 KB test file each. The API key
+# below protects nothing: never reuse it. The check turns off global
+# discovery, relays and usage reports as its first step, and the two nodes
+# find each other by container name.
+x-syncthing: &syncthing
+  restart: "no"
+  environment:
+    STGUIAPIKEY: patchboard-live-check
+    STNOUPGRADE: "1"
+
+services:
+  # The last Syncthing 1: version 2 moved to a new database and reworked the
+  # command line, and 1.x is what most distro packages still carry.
+  old:
+    <<: *syncthing
+    image: docker.io/syncthing/syncthing:1.30.0
+    hostname: live-check-old
+    ports: ["127.0.0.1:38270:8384"]
+
+  # Whatever Syncthing released last, pulled fresh, so a change upstream
+  # shows here before a user reports it.
+  latest:
+    <<: *syncthing
+    image: docker.io/syncthing/syncthing:latest
+    pull_policy: always
+    hostname: live-check-latest
+    ports: ["127.0.0.1:38269:8384"]

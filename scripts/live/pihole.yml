@@ -1,0 +1,31 @@
+# Throwaway Pi-hole instances for `node scripts/check-live.mjs pihole`.
+# Only the web port is published, on this machine only: nothing on your
+# network can use them as a DNS server. The password below protects nothing:
+# never reuse it.
+x-pihole: &pihole
+  restart: "no"
+  environment:
+    TZ: UTC
+    FTLCONF_webserver_api_password: patchboard-live-check
+    # A name Pi-hole answers by itself, so the check's queries never leave
+    # the container.
+    FTLCONF_dns_hosts: 192.0.2.10 known.patchboard.test
+    # Pi-hole looks up the name of each client it sees, and counts that lookup
+    # as a query. Off, so the check's own lookups are the only queries.
+    FTLCONF_resolver_resolveIPv4: "false"
+    FTLCONF_resolver_resolveIPv6: "false"
+
+services:
+  # The first Pi-hole 6 release: FTL 6.0, where the API the adapter uses began.
+  old:
+    <<: *pihole
+    image: pihole/pihole:2025.02.1
+    ports: ["127.0.0.1:38241:80"]
+
+  # Whatever Pi-hole released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *pihole
+    image: pihole/pihole:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38240:80"]

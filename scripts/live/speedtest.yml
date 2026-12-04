@@ -1,0 +1,28 @@
+# Throwaway Speedtest Tracker instances for `node scripts/check-live.mjs speedtest`.
+# They answer on this machine only, hold nothing but made-up results and
+# never run a speed test: no schedule is set. The app key below is the text
+# patchboard-live-check-not-secret in base64. It protects nothing: never
+# reuse it.
+x-speedtest: &speedtest
+  restart: "no"
+  environment:
+    APP_KEY: base64:cGF0Y2hib2FyZC1saXZlLWNoZWNrLW5vdC1zZWNyZXQ=
+    APP_URL: http://127.0.0.1
+    DB_CONNECTION: sqlite
+    TZ: UTC
+
+services:
+  # The first release with GET /api/v1/results (1.0.0 does not have it). It
+  # sizes a page with per_page; newer releases use page[size] instead.
+  old:
+    <<: *speedtest
+    image: lscr.io/linuxserver/speedtest-tracker:1.1.0
+    ports: ["127.0.0.1:38249:80"]
+
+  # Whatever Speedtest Tracker released last, pulled fresh, so a change
+  # upstream shows here before a user reports it.
+  latest:
+    <<: *speedtest
+    image: lscr.io/linuxserver/speedtest-tracker:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38248:80"]

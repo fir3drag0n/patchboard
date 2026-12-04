@@ -1,0 +1,26 @@
+# Throwaway Transmission instances for `node scripts/check-live.mjs transmission`.
+# They answer on this machine only and hold nothing but tiny test torrents
+# that no tracker or peer knows about.
+# The password below protects nothing: never reuse it.
+x-transmission: &transmission
+  restart: "no"
+  environment:
+    USER: patchboard
+    PASS: patchboard-live-check
+
+services:
+  # The 3.x line that Debian, Synology and many NAS packages still ship. It
+  # only knows the original RPC, with no snake_case names and no JSON-RPC 2.0.
+  old:
+    <<: *transmission
+    image: lscr.io/linuxserver/transmission:version-3.00-r8
+    ports: ["127.0.0.1:38200:9091"]
+
+  # Whatever Transmission released last, pulled fresh. 4.1 moved to JSON-RPC
+  # 2.0 and calls the RPC the adapter speaks deprecated, so the day it goes
+  # away shows here first.
+  latest:
+    <<: *transmission
+    image: lscr.io/linuxserver/transmission:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38201:9091"]

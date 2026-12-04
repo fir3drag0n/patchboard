@@ -1,0 +1,35 @@
+# Throwaway NZBGet instances for `node scripts/check-live.mjs nzbget`.
+# They answer on this machine only and hold nothing but paused test jobs
+# whose articles do not exist.
+# The password below protects nothing: never reuse it.
+services:
+  # The last release from the original author, before the project moved to
+  # nzbgetcom. Plenty of NAS packages never left it, and the fork has since
+  # added and renamed RPC fields.
+  old:
+    image: lscr.io/linuxserver/nzbget:version-v21.1
+    restart: "no"
+    ports: ["127.0.0.1:38215:6789"]
+    configs:
+      - source: known-password
+        target: /custom-cont-init.d/10-known-password
+        # Compose warns that it ignores this outside Swarm, yet it applies it.
+        mode: 0755
+
+  # Whatever the nzbgetcom fork released last, pulled fresh, from its own image.
+  latest:
+    image: nzbgetcom/nzbget:latest
+    pull_policy: always
+    restart: "no"
+    ports: ["127.0.0.1:38216:6789"]
+    environment:
+      NZBGET_USER: patchboard
+      NZBGET_PASS: patchboard-live-check
+
+configs:
+  # This old image takes no user or password setting, so this sets them in
+  # the settings file the image has just written, before NZBGet starts.
+  known-password:
+    content: |
+      #!/bin/bash
+      sed -i -e 's/^ControlUsername=.*/ControlUsername=patchboard/' -e 's/^ControlPassword=.*/ControlPassword=patchboard-live-check/' /config/nzbget.conf

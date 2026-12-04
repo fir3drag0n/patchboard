@@ -49,7 +49,9 @@ node scripts/check-live.mjs paperless --keep   # leave it running to look at
 ```
 
 It needs Docker and is not part of CI. Run it when you change an adapter it
-covers. Paperless-ngx is covered today, on 2.13, 2.20 and the latest release.
+covers; `scripts/live/` lists them, each on an older release and the latest.
+With no name it runs them all, which takes about ten minutes once the images
+are pulled.
 To cover another app, add two files to `scripts/live/`: `<name>.yml`, a
 compose file whose ports bind to `127.0.0.1`, and `<name>.mjs`, which exports
 the addresses to test, a readiness probe and the check itself.

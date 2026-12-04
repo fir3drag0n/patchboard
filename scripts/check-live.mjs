@@ -8,14 +8,19 @@
 //
 // Needs Docker. Each app is two files in scripts/live/: <name>.yml, a compose
 // file whose ports bind to 127.0.0.1, and <name>.mjs, which exports `targets`
-// ({ name, url }), `ready(target)` and `check(target, { until })`. `check`
-// fills the app with known data, calls the adapter and asserts what it reads.
+// ({ name, url }), `ready(target)` and `check(target, tools)`. `check` fills
+// the app with known data, calls the adapter and asserts what it reads. The
+// tools: `until(test, what, seconds)` waits for something to become true,
+// `withSettings(values, fn)` runs fn with those settings in place of saved
+// ones (so an adapter factory reads them), and `exec(service, ...command)`
+// runs a command in one of the app's containers and returns what it printed.
 // Not part of CI: the images are large and the answer depends on what the
 // app's authors published today. Run it when you touch an adapter it covers.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { withConfig } from '../server/config.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'live');
 const args = process.argv.slice(2);
@@ -53,9 +58,18 @@ function compose(name, ...rest) {
   return res.status ?? 1;
 }
 
+/** A command inside one of the app's containers: what it printed, or an error with its complaint. */
+function execIn(name, service, ...command) {
+  const res = spawnSync('docker', ['compose', '-p', `patchboard-live-${name}`, '-f', join(here, `${name}.yml`), 'exec', '-T', service, ...command], { encoding: 'utf8' });
+  if (res.error) throw new Error(`Docker did not run: ${res.error.message}`);
+  if (res.status !== 0) throw new Error(`${command[0]} in ${service} exited ${res.status}: ${(res.stderr || res.stdout).trim().slice(0, 300)}`);
+  return res.stdout;
+}
+
 let failed = 0;
 for (const name of wanted) {
   const app = await import(pathToFileURL(join(here, `${name}.mjs`)).href);
+  const tools = { until, withSettings: withConfig, exec: (service, ...command) => execIn(name, service, ...command) };
   console.log(`\n== ${name}`);
   // Always from empty, so a check asserts exact counts.
   compose(name, 'down', '--volumes', '--remove-orphans');
@@ -64,7 +78,7 @@ for (const name of wanted) {
     for (const target of app.targets) {
       try {
         await until(() => app.ready(target), `${target.name} answering`, 240);
-        console.log(`ok    ${target.name}: ${await app.check(target, { until })}`);
+        console.log(`ok    ${target.name}: ${await app.check(target, tools)}`);
       } catch (err) {
         failed++;
         console.log(`FAIL  ${target.name}: ${err.message}`);
