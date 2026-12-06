@@ -1,7 +1,8 @@
 // UniFi and Tailscale: the network around the server.
 // UniFi: the official Network API on a UniFi OS console (UniFi Network 9.0
 // and newer), with an API key from Control Plane, Integrations. Clients and
-// every device, online or not, across every site.
+// every device, online or not, across every site. The same key reads the
+// first site's health from the Network app's older API: internet, WAN, traffic.
 // Tailscale: the tailnet's machines, which are online, and keys about to
 // expire. An API access token from the admin console.
 
@@ -16,10 +17,10 @@ export function toUnifiDevices(rows: { id?: string; name?: string; model?: strin
   return rows.map((d) => ({ id: d.id ?? d.macAddress ?? d.name ?? '?', name: d.name || d.model || 'device', model: d.model, online: (d.state ?? 'ONLINE').toUpperCase() === 'ONLINE', site }));
 }
 
-type RawHealth = { subsystem?: string; status?: string; wan_ip?: string; isp_name?: string; latency?: number; uptime?: number; 'rx_bytes-r'?: number; 'tx_bytes-r'?: number; num_user?: number; xput_down?: number; xput_up?: number; speedtest_lastrun?: number };
+export type UnifiHealthRow = { subsystem?: string; status?: string; wan_ip?: string; isp_name?: string; latency?: number; uptime?: number; 'rx_bytes-r'?: number; 'tx_bytes-r'?: number; num_user?: number; xput_down?: number; xput_up?: number; speedtest_lastrun?: number };
 
-/** Fork: the Network app's health rows (stat/health) as one summary; nothing usable, undefined. */
-export function toUnifiHealth(rows: RawHealth[]): UnifiHealth | undefined {
+/** A site's health rows (stat/health), one per part of the network, as one summary. No WAN or internet row, no summary. */
+export function toUnifiHealth(rows: UnifiHealthRow[]): UnifiHealth | undefined {
   const by = (s: string) => rows.find((r) => r.subsystem === s);
   const wan = by('wan');
   const www = by('www');
@@ -28,29 +29,31 @@ export function toUnifiHealth(rows: RawHealth[]): UnifiHealth | undefined {
   const down = num(www?.xput_down);
   const up = num(www?.xput_up);
   return {
-    status: rows.filter((r) => r.subsystem && r.status).map((r) => ({ part: r.subsystem!, status: r.status! })),
-    wanIp: wan?.wan_ip,
-    isp: wan?.isp_name,
+    status: rows.filter((r) => r.subsystem && r.status && r.status !== 'unknown').map((r) => ({ part: r.subsystem!, status: r.status! })),
+    wanIp: wan?.wan_ip || undefined,
+    isp: wan?.isp_name || undefined,
     latencyMs: num(www?.latency),
     uptimeSec: num(www?.uptime),
-    // The Network app reports WAN traffic seen from the gateway: rx is what comes in.
+    // Counted at the gateway's WAN port: received is what comes down.
     downBps: num(wan?.['rx_bytes-r']),
     upBps: num(wan?.['tx_bytes-r']),
     wlanClients: num(by('wlan')?.num_user),
     lanClients: num(by('lan')?.num_user),
+    // A gateway that never ran a speed test sends zeros.
     speedtest: down != null && up != null && (down > 0 || up > 0) ? { down, up, at: www?.speedtest_lastrun ? www.speedtest_lastrun * 1000 : undefined } : undefined,
   };
 }
 
 export function unifiAdapter(): Adapter<UnifiData> {
   const { url, key, verifyTls } = config.unifi!;
-  const api = async <T>(path: string): Promise<T> => JSON.parse(await fetchText(`${url}/proxy/network/integration/v1${path}`, { verifyTls, headers: { 'X-API-KEY': key, Accept: 'application/json' } })) as T;
+  const get = async <T>(path: string): Promise<T> => JSON.parse(await fetchText(`${url}/proxy/network${path}`, { verifyTls, headers: { 'X-API-KEY': key, Accept: 'application/json' } })) as T;
+  const api = <T>(path: string) => get<T>(`/integration/v1${path}`);
   return {
     id: 'unifi',
     label: 'UniFi',
     intervalMs: MINUTE,
     async fetch() {
-      const sites = (await api<Page<{ id: string; name?: string }>>('/sites')).data ?? [];
+      const sites = (await api<Page<{ id: string; name?: string; internalReference?: string }>>('/sites')).data ?? [];
       let clients = 0;
       const devices: UnifiDevice[] = [];
       for (const s of sites.slice(0, 20)) {
@@ -58,11 +61,12 @@ export function unifiAdapter(): Adapter<UnifiData> {
         devices.push(...toUnifiDevices(d.data ?? [], s.name ?? 'Default'));
         clients += c.totalCount ?? 0;
       }
-      // Fork: the default site's health; the classic endpoint takes the same API key. Missing, no health.
-      const health = await fetchText(`${url}/proxy/network/api/s/default/stat/health`, { verifyTls, headers: { 'X-API-KEY': key, Accept: 'application/json' } })
-        .then((t) => toUnifiHealth((JSON.parse(t) as { data?: RawHealth[] }).data ?? []))
+      // Health is an extra: a console that won't give it still shows its devices.
+      const site = encodeURIComponent(sites[0]?.internalReference || 'default');
+      const health = await get<{ data?: UnifiHealthRow[] }>(`/api/s/${site}/stat/health`)
+        .then((b) => toUnifiHealth(Array.isArray(b.data) ? b.data : []))
         .catch(() => undefined);
-      return { clients, devices, sites: sites.length, webUrl: url, ...(health ? { health } : {}) };
+      return { clients, devices, sites: sites.length, webUrl: url, ...(health && { health }) };
     },
   };
 }

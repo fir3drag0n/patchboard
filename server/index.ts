@@ -26,7 +26,7 @@ import { frigateAdapter, frigateImage, frigateLive, LIVE_MAX } from './adapters/
 import { listEntries, markAllRead, markRead, minifluxAdapter } from './adapters/miniflux.ts';
 import { qbitClient } from './adapters/qbit.ts';
 import { haCall, haEntity, haEntityList, haHistory, haPrinterCover, haTodoChange, haTodoItems, homeAssistantAdapter, pinnedAnywhere } from './adapters/homeassistant.ts';
-import { boardList, exportExtras, getBoard, importExtras, putBoard, removeBoard, saveExtras, saveHome, sealSavedBoards } from './boards.ts';
+import { boardList, exportExtras, frameSources, getBoard, importExtras, putBoard, removeBoard, saveExtras, saveHome, sealSavedBoards } from './boards.ts';
 import { tessieAdapter, tessieCommand } from './adapters/tessie.ts';
 import { checkLimit, isCarCommand, OPENS_CAR } from '../shared/car-commands.ts';
 import { uptimeKumaAdapter } from './adapters/uptimekuma.ts';
@@ -34,7 +34,7 @@ import { speedtestAdapter } from './adapters/speedtest.ts';
 import { immichAdapter } from './adapters/immich.ts';
 import { type GuestAction, proxmoxAdapter, proxmoxControl } from './adapters/proxmox.ts';
 import { scrutinyAdapter } from './adapters/scrutiny.ts';
-import { gatusAdapter, healthchecksAdapter, mailcowAdapter } from './adapters/monitors.ts';
+import { authentikAdapter, backrestAdapter, gatusAdapter, healthchecksAdapter, mailcowAdapter, npmAdapter, pbsAdapter, siteWatcherAdapter, traefikAdapter } from './adapters/monitors.ts';
 import { beszelAdapter, beszelHostDetail } from './adapters/beszel.ts';
 import { syncthingAdapter } from './adapters/syncthing.ts';
 import { tracearrAdapter } from './adapters/tracearr.ts';
@@ -45,10 +45,11 @@ import { unraidAdapter } from './adapters/unraid.ts';
 import { synologyAdapter } from './adapters/synology.ts';
 import { qnapAdapter } from './adapters/qnap.ts';
 import { portainerAdapter } from './adapters/portainer.ts';
-import { netdataAdapter, prometheusAdapter } from './adapters/monitoring.ts';
+import { grafanaAdapter, netdataAdapter, prometheusAdapter } from './adapters/monitoring.ts';
 import { tailscaleAdapter, unifiAdapter } from './adapters/network.ts';
 import { bazarrAdapter, giteaAdapter, nextcloudAdapter, paperlessAdapter, starrAdapter } from './adapters/apps.ts';
 import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './adapters/listening.ts';
+import { kavitaAdapter, kavitaCover, komgaAdapter, komgaCover } from './adapters/comics.ts';
 import { calendarAdapter } from './adapters/calendar.ts';
 import { booksAdapter } from './adapters/books.ts';
 import { anyNotifier, channels, send } from './notify.ts';
@@ -62,7 +63,7 @@ import { checkAll, checkTarget, CTR_NAME, ctrJobs, ctrKey, ctrUpdates, MAINT_ACT
 import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration } from './setup.ts';
 import { authLocked, authProblem, envHas, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
-import { parseChores } from '../shared/fields.ts';
+import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
 import { systemAdapter } from './adapters/system.ts';
 import { tautulliAdapter, tautulliImage } from './adapters/tautulli.ts';
 import { plexAdapter, plexImage } from './adapters/plex.ts';
@@ -93,6 +94,7 @@ import { sealOrder } from './sealwidgets.ts';
 import { PRESETS } from '../shared/presets.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
 import { demoAppStat, demoJson } from './demo-ops.ts';
+import { IGNORABLE_ALERT, IGNORED_ALERTS } from './alerts.ts';
 import { kvGet, kvSet } from './db.ts';
 import { type DiunNotice, recordDiunNotice } from './updates.ts';
 import { listAudit, recordAudit, recordEvent } from './db.ts';
@@ -182,6 +184,12 @@ const FACTORIES: Record<string, () => Made | null> = {
   gatus: () => (config.gatus ? { adapter: gatusAdapter() } : null),
   healthchecks: () => (config.healthchecks ? { adapter: healthchecksAdapter() } : null),
   mailcow: () => (config.mailcow ? { adapter: mailcowAdapter() } : null),
+  traefik: () => (config.traefik ? { adapter: traefikAdapter() } : null),
+  npm: () => (config.npm ? { adapter: npmAdapter() } : null),
+  pbs: () => (config.pbs ? { adapter: pbsAdapter() } : null),
+  authentik: () => (config.authentik ? { adapter: authentikAdapter() } : null),
+  backrest: () => (config.backrest ? { adapter: backrestAdapter() } : null),
+  sitewatcher: () => (config.sitewatcher ? { adapter: siteWatcherAdapter() } : null),
   beszel: () => (config.beszel ? { adapter: beszelAdapter() } : null),
   syncthing: () => (config.syncthing ? { adapter: syncthingAdapter() } : null),
   tracearr: () => (config.tracearr ? { adapter: tracearrAdapter() } : null),
@@ -194,6 +202,7 @@ const FACTORIES: Record<string, () => Made | null> = {
   portainer: () => (config.portainer ? { adapter: portainerAdapter() } : null),
   netdata: () => (config.netdata ? { adapter: netdataAdapter() } : null),
   prometheus: () => (config.prometheus ? { adapter: prometheusAdapter() } : null),
+  grafana: () => (config.grafana ? { adapter: grafanaAdapter() } : null),
   unifi: () => (config.unifi ? { adapter: unifiAdapter() } : null),
   tailscale: () => (config.tailscale ? { adapter: tailscaleAdapter() } : null),
   lidarr: () => (config.lidarr ? { adapter: starrAdapter('lidarr', 'Lidarr') } : null),
@@ -206,6 +215,8 @@ const FACTORIES: Record<string, () => Made | null> = {
   calendar: () => (config.calendar?.urls.length ? { adapter: calendarAdapter() } : null),
   books: () => (config.books ? { adapter: booksAdapter() } : null),
   audiobookshelf: () => (config.audiobookshelf ? { adapter: audiobookshelfAdapter() } : null),
+  kavita: () => (config.kavita ? { adapter: kavitaAdapter() } : null),
+  komga: () => (config.komga ? { adapter: komgaAdapter() } : null),
   navidrome: () => (config.navidrome ? { adapter: navidromeAdapter() } : null),
   overseerr: () => {
     if (!config.overseerr) return null;
@@ -266,7 +277,7 @@ console.log(`patchboard: ${config.demo ? 'DEMO mode, ' : ''}${adapters.map((a) =
 
 const app = new Hono();
 const indexPathForCsp = join(config.staticDir, 'index.html');
-app.use('*', securityHeaders(existsSync(indexPathForCsp) ? readFileSync(indexPathForCsp, 'utf8') : null));
+app.use('*', securityHeaders(existsSync(indexPathForCsp) ? readFileSync(indexPathForCsp, 'utf8') : null, frameSources));
 
 // DNS rebinding: a hostile page can point its own hostname at this server's
 // address and then call the API from a visitor's browser as same-origin. The
@@ -578,6 +589,35 @@ app.get('/api/widgets/:board/:id', async (c) => {
   return c.json(config.demo ? demoJson(v.config) : await cachedJsonWidget(`${board}/${w.id}`, v.config));
 });
 
+// Web page widgets: whether the site lets itself be shown in a frame, asked
+// here because a browser won't tell the page that framed it. As with API
+// numbers, the browser names a saved widget, never an address.
+const frameChecks = new Map<string, { at: number; allowed: boolean | null }>();
+app.get('/api/frames/:board/:id', async (c) => {
+  const w = getBoard(c.req.param('board'))?.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'frame');
+  const url = w?.config?.url ? frameUrl(w.config.url) : null;
+  if (!url) return c.json({ error: 'No such widget' }, 404);
+  let from: string | undefined;
+  try {
+    from = new URL(c.req.query('from') ?? '').origin;
+  } catch {
+    from = undefined;
+  }
+  const key = `${url} ${from ?? ''}`;
+  const known = frameChecks.get(key);
+  if (known && Date.now() - known.at < 10 * 60_000) return c.json({ allowed: known.allowed });
+  // A page that can't be reached from here may still open in the browser: say nothing either way.
+  const allowed = config.demo
+    ? true
+    : await request(url, { headers: { Accept: 'text/html,*/*' } }, 6000).then(
+        (res) => framingAllowed({ xfo: res.headers.get('x-frame-options'), csp: res.headers.get('content-security-policy') }, url, from),
+        () => null,
+      );
+  if (frameChecks.size > 200) frameChecks.clear();
+  frameChecks.set(key, { at: Date.now(), allowed });
+  return c.json({ allowed });
+});
+
 // Try a configuration before saving it. A change-level request: it needs the
 // action header and is refused in read-only mode, like saving the board.
 app.post('/api/widgets/preview', async (c) => {
@@ -819,19 +859,19 @@ app.post('/api/containers/:name/ignore', async (c) => {
   return c.json({ ok: true });
 });
 
-// Ignore an alert (fork; UniFi devices that are offline): it stays out of Needs
-// attention until the device is online again (server/alerts.ts).
+// The same for an alert that isn't a container: an offline UniFi device stays
+// out of Needs attention until it is online again.
 app.post('/api/alerts/:id/ignore', async (c) => {
   const id = c.req.param('id');
-  if (!/^unifi-[\w.:-]{1,120}$/.test(id)) return c.json({ error: 'This alert cannot be ignored' }, 400);
+  if (!IGNORABLE_ALERT.test(id)) return c.json({ error: "This alert can't be ignored" }, 400);
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
   const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
   if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
-  const list = new Set(kvGet<string[]>('ignored-alerts') ?? []);
+  const list = new Set(kvGet<string[]>(IGNORED_ALERTS) ?? []);
   if (ignore) list.add(id);
   else list.delete(id);
-  kvSet('ignored-alerts', [...list]);
+  kvSet(IGNORED_ALERTS, [...list]);
   recordAudit(who(c), ignore ? 'alert.ignore' : 'alert.unignore', id);
   hub.refreshAlerts(true);
   return c.json({ ok: true });
@@ -2964,6 +3004,19 @@ app.get('/api/img/audiobookshelf', async (c) => {
     return c.body(null, 404);
   }
 });
+
+// Kavita and Komga covers, fetched with the key so the browser never holds it.
+for (const [name, cover] of [['kavita', kavitaCover], ['komga', komgaCover]] as const) {
+  app.get(`/api/img/${name}`, async (c) => {
+    if (config.demo || !config[name]) return c.body(null, 404);
+    try {
+      const res = await cover(c.req.query('id') ?? '');
+      return new Response(res.body, { headers: { 'Content-Type': res.headers.get('content-type') ?? 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } });
+    } catch {
+      return c.body(null, 404);
+    }
+  });
+}
 
 app.get('/healthz', (c) => c.text('ok'));
 

@@ -10,7 +10,7 @@ import { emptyTrack, settle, type Track } from './transitions.ts';
 import type { Adapter } from './adapters/adapter.ts';
 import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
-import { computeAlerts } from './alerts.ts';
+import { computeAlerts, IGNORED_ALERTS } from './alerts.ts';
 import { maintenanceAlerts } from './maintenance.ts';
 import { dockerCli } from './cli.ts';
 import { checkSelfImage, composeMounted, selfCheckStatus, whoAmI } from './updater.ts';
@@ -366,7 +366,7 @@ export class Hub {
     const next = [...computeAlerts(this.sources, getCatalog(), pendingUpdates()), ...maintenanceAlerts()];
     if (force || JSON.stringify(next) !== JSON.stringify(this.alerts)) {
       this.alerts = next;
-      this.emit({ type: 'alerts', alerts: next, ignored: kvGet<string[]>('ignored') ?? [], ignoredAlerts: kvGet<string[]>('ignored-alerts') ?? [] });
+      this.emit({ type: 'alerts', alerts: next, ignored: kvGet<string[]>('ignored') ?? [], ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [] });
     }
     void notifyAlerts(this.alerts);
   }
@@ -383,9 +383,9 @@ export class Hub {
       held: [...heldContainers()],
       readOnly: config.readOnly,
       ignored: kvGet<string[]>('ignored') ?? [],
-      ignoredAlerts: kvGet<string[]>('ignored-alerts') ?? [],
+      ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
-      limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi },
+      limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi },
       pages: kvGet('pages') ?? {},
       brand: withIcon(kvGet('brand') ?? {}),
       boards: boardList(),

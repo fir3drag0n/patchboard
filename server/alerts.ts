@@ -39,7 +39,7 @@ import type {
   SpeedData,
 } from '../shared/types.ts';
 import { config } from './config.ts';
-import { NAS_SOURCES } from '../shared/types.ts';
+import { driveLimits, NAS_SOURCES } from '../shared/types.ts';
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { kvGet, kvSet, lastEventAt } from './db.ts';
 import { settling, sickening, type Track } from './transitions.ts';
@@ -58,6 +58,12 @@ const MONITORS = [
   ['gatus', 'Gatus'],
   ['healthchecks', 'Healthchecks.io'],
   ['mailcow', 'Mailcow'],
+  ['traefik', 'Traefik'],
+  ['npm', 'Nginx Proxy Manager'],
+  ['pbs', 'Proxmox Backup Server'],
+  ['authentik', 'authentik'],
+  ['backrest', 'Backrest'],
+  ['sitewatcher', 'SiteWatcher'],
 ] as const;
 
 /** An integration's own web page, with an optional path, or nothing when it isn't set up. */
@@ -82,6 +88,11 @@ function say(key: string, vars?: Record<string, string | number>): { title: stri
   const title = vars ? key.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : key;
   return { title, say: vars ? { key, vars } : { key } };
 }
+
+/** Where the ids of alerts ignored by hand are kept. Only offline UniFi devices can be, so far. */
+export const IGNORED_ALERTS = 'ignored-alerts';
+/** The alert ids that take an Ignore. */
+export const IGNORABLE_ALERT = /^unifi-[\w.:-]{1,120}$/;
 
 export function computeAlerts(sources: Sources, catalog: Catalog, updates: Record<string, ImageUpdate> = {}, now = Date.now()): Alert[] {
   const alerts: Alert[] = [];
@@ -193,8 +204,9 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     }
   }
   for (const d of nas?.disks ?? []) {
-    if (d.tempC != null && d.tempC >= config.diskWarnC) {
-      alerts.push({ id: `disk-temp-${d.name}`, subject: d.name, level: d.tempC >= config.diskCritC ? 'critical' : 'warn', ...say('{name} is running at {c}°C ({f}°F)', { name: d.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: '/server#disks', source: 'truenas' });
+    const lim = driveLimits(config, d.solid);
+    if (d.tempC != null && d.tempC >= lim.warnC) {
+      alerts.push({ id: `disk-temp-${d.name}`, subject: d.name, level: d.tempC >= lim.critC ? 'critical' : 'warn', ...say('{name} is running at {c}°C ({f}°F)', { name: d.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: '/server#disks', source: 'truenas' });
     }
   }
   for (const a of nas?.alerts ?? []) {
@@ -335,14 +347,15 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // UniFi: a device that drops off. Tailscale: keys expiring or expired.
   const unifi = data<UnifiData>(sources, 'unifi');
-  // Ignored by hand (fork): an offline device stays quiet until it is seen online again.
-  const ignoredAlerts = kvGet<string[]>('ignored-alerts') ?? [];
+  // A device ignored by hand stays quiet while it is offline. Once it is back
+  // (or gone from the console) the ignore ends, so its next drop is reported.
+  const quiet = kvGet<string[]>(IGNORED_ALERTS) ?? [];
   if (unifi) {
-    const kept = ignoredAlerts.filter((id) => !id.startsWith('unifi-') || unifi.devices.some((d) => `unifi-${d.id}` === id && !d.online));
-    if (kept.length !== ignoredAlerts.length) kvSet('ignored-alerts', kept);
+    const kept = quiet.filter((id) => unifi.devices.some((d) => `unifi-${d.id}` === id && !d.online));
+    if (kept.length !== quiet.length) kvSet(IGNORED_ALERTS, kept);
   }
   for (const d of unifi?.devices ?? []) {
-    if (!d.online && !ignoredAlerts.includes(`unifi-${d.id}`)) alerts.push({ id: `unifi-${d.id}`, level: 'warn', subject: d.name, ...say('{name} is offline', { name: d.name }), detail: [d.model, unifi!.sites > 1 ? d.site : undefined].filter(Boolean).join(', ') || undefined, href: unifi!.webUrl, source: 'unifi' });
+    if (!d.online && !quiet.includes(`unifi-${d.id}`)) alerts.push({ id: `unifi-${d.id}`, level: 'warn', subject: d.name, ...say('{name} is offline', { name: d.name }), detail: [d.model, unifi!.sites > 1 ? d.site : undefined].filter(Boolean).join(', ') || undefined, href: unifi!.webUrl, source: 'unifi' });
   }
   for (const d of data<TailnetData>(sources, 'tailscale')?.devices ?? []) {
     if (d.keyExpires == null) continue;
@@ -351,8 +364,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     else if (days < 7) alerts.push({ id: `ts-soon-${d.id}`, level: 'warn', subject: d.name, ...(Math.max(1, Math.round(days)) === 1 ? say("{name}'s Tailscale key expires in {n} day", { name: d.name, n: 1 }) : say("{name}'s Tailscale key expires in {n} days", { name: d.name, n: Math.round(days) })), detail: 'Renew it, or turn off key expiry for this machine.', href: 'https://login.tailscale.com/admin/machines', source: 'tailscale' });
   }
 
-  // Netdata and Prometheus: their firing alerts, as they rate them.
-  for (const id of ['netdata', 'prometheus'] as const) {
+  // Netdata, Prometheus and Grafana: their firing alerts, as they rate them.
+  for (const id of ['netdata', 'prometheus', 'grafana'] as const) {
     const m = data<MonitorData>(sources, id);
     for (const a of m?.alerts ?? []) {
       alerts.push({
@@ -391,8 +404,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     for (const d of n.disks) {
       if (d.status !== 'ok') {
         alerts.push({ id: `nas-disk-${id}-${d.name}`, level: d.status === 'failed' ? 'critical' : 'warn', subject: d.name, title: `Disk ${d.name} on ${n.name} is ${d.detail ?? (d.status === 'failed' ? 'failing' : 'reporting trouble')}`, detail: d.model, href: n.webUrl, source: id });
-      } else if (d.tempC != null && d.tempC >= config.diskWarnC) {
-        alerts.push({ id: `nas-temp-${id}-${d.name}`, level: d.tempC >= config.diskCritC ? 'critical' : 'warn', subject: d.name, ...say('Disk {name} on {host} is running at {c}°C ({f}°F)', { name: d.name, host: n.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: n.webUrl, source: id });
+      } else if (d.tempC != null && d.tempC >= driveLimits(config, d.solid).warnC) {
+        alerts.push({ id: `nas-temp-${id}-${d.name}`, level: d.tempC >= driveLimits(config, d.solid).critC ? 'critical' : 'warn', subject: d.name, ...say('Disk {name} on {host} is running at {c}°C ({f}°F)', { name: d.name, host: n.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: n.webUrl, source: id });
       }
     }
   }

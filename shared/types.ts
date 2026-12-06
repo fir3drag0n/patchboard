@@ -25,6 +25,12 @@ export type SourceId =
   | 'gatus'
   | 'healthchecks'
   | 'mailcow'
+  | 'traefik'
+  | 'npm'
+  | 'pbs'
+  | 'authentik'
+  | 'backrest'
+  | 'sitewatcher'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'
@@ -43,6 +49,7 @@ export type SourceId =
   | 'netdata'
   | 'bitaxe'
   | 'prometheus'
+  | 'grafana'
   | 'unifi'
   | 'tailscale'
   | 'lidarr'
@@ -56,6 +63,8 @@ export type SourceId =
   | 'gitea'
   | 'calendar'
   | 'books'
+  | 'kavita'
+  | 'komga'
   | 'overseerr'
   | 'truenas'
   | 'stats'
@@ -164,6 +173,8 @@ export interface Disk {
   type: string;
   pool: string | null;
   tempC: number | null;
+  /** True for an SSD or NVMe drive, false for a hard drive; missing when the source doesn't say. */
+  solid?: boolean;
 }
 
 export interface Dataset {
@@ -1235,6 +1246,8 @@ export interface NasDisk {
   detail?: string;
   /** Missing while a disk is spun down. */
   tempC?: number;
+  /** True for an SSD or NVMe drive, false for a hard drive; missing when the source doesn't say. */
+  solid?: boolean;
 }
 
 export interface NasSystem {
@@ -1252,10 +1265,23 @@ export interface Limits {
   poolCritPct: number;
   diskWarnC: number;
   diskCritC: number;
+  /** The same pair for SSD and NVMe drives, which run hotter. */
+  ssdWarnC?: number;
+  ssdCritC?: number;
   /** A tire under this many psi is low; 0 turns the check off. */
   tireLowPsi?: number;
   /** A tire this many psi under the fullest is low; 0 turns the check off. */
   tireSpreadPsi?: number;
+}
+
+/** A drive's warning and alarm temperatures: the SSD pair for a solid-state drive, the hard drive pair for the rest, including a drive of unknown kind. */
+export function driveLimits(l: Pick<Limits, 'diskWarnC' | 'diskCritC' | 'ssdWarnC' | 'ssdCritC'>, solid?: boolean): { warnC: number; critC: number } {
+  return solid ? { warnC: l.ssdWarnC ?? 65, critC: l.ssdCritC ?? 75 } : { warnC: l.diskWarnC, critC: l.diskCritC };
+}
+
+/** For a source that doesn't say what kind a drive is: "SSD" or "NVMe" in the model name means solid-state. */
+export function solidFromModel(model?: string): true | undefined {
+  return model && /SSD|NVMe/i.test(model) ? true : undefined;
 }
 
 /** The sources that report a NasSystem. */
@@ -1279,7 +1305,7 @@ export interface PortainerData {
   webUrl: string;
 }
 
-/** A firing alert from Netdata or Prometheus. */
+/** A firing alert from Netdata, Prometheus or Grafana. */
 export interface MonitorAlert {
   id: string;
   name: string;
@@ -1307,24 +1333,24 @@ export interface UnifiData {
   devices: UnifiDevice[];
   sites: number;
   webUrl: string;
-  /** Fork: the gateway's health (Internet, WAN, Wi-Fi, LAN) from the Network app; missing when it gives none. */
+  /** The first site's internet and WAN, when the console gives it. */
   health?: UnifiHealth;
 }
 
 export interface UnifiHealth {
-  /** ok, warning or error per part: wan, www (Internet), wlan, lan, vpn. */
+  /** ok, warning or error for each part: wan, www (the internet), wlan, lan, vpn. */
   status: { part: string; status: string }[];
   wanIp?: string;
   isp?: string;
   latencyMs?: number;
-  /** Internet uptime in seconds. */
+  /** Seconds the internet connection has been up. */
   uptimeSec?: number;
-  /** Bytes per second through the WAN right now. */
+  /** Bytes a second through the WAN port right now. */
   downBps?: number;
   upBps?: number;
   wlanClients?: number;
   lanClients?: number;
-  /** Last speed test in Mbit/s, and when (ms). */
+  /** The gateway's last speed test in Mbit/s, and when it ran (ms). */
   speedtest?: { down: number; up: number; at?: number };
 }
 
@@ -1375,11 +1401,13 @@ export interface Book {
   author?: string;
   /** Through Patchboard's image proxy. */
   cover?: string;
+  /** How far through, 0 to 1, where the app knows (Kavita, Komga). */
+  progress?: number;
 }
 
 export interface BooksData {
   books: Book[];
-  source: 'Hardcover' | 'Goodreads';
+  source: 'Hardcover' | 'Goodreads' | 'Kavita' | 'Komga';
   webUrl: string;
 }
 
@@ -1701,7 +1729,7 @@ export interface Snapshot {
   readOnly: boolean;
   /** Stopped containers left out of Needs attention until they run again. */
   ignored?: string[];
-  /** Fork: alert ids ignored by hand (UniFi offline). */
+  /** Ids of alerts left out the same way: offline UniFi devices, until each is online again. */
   ignoredAlerts?: string[];
   /** This browser is a household device: it views, and may switch pinned lights and scenes when `lights` is true. */
   household?: { id: string; name: string; lights: boolean } & DeviceView;

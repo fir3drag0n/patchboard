@@ -47,6 +47,8 @@ Patchboard"), and the tab icon gets a dot.
   status line then links to Home's list.
 
 **Ignore** sits beside a container you stopped on purpose, and on its page.
+An offline UniFi device has one too: it stays quiet until it is online again,
+and a line under the list names what you ignored, with **Report again**.
 It stays out of Needs attention until it runs again, so a later crash
 shows.
 
@@ -271,7 +273,7 @@ several.
 - **Documents:** the Paperless inbox. **Nextcloud:** files, people on
   today, free space, app updates.
 - **Git:** Gitea or Forgejo notifications. **Monitoring alerts:** what's
-  firing in Netdata or Prometheus.
+  firing in Netdata, Prometheus or Grafana.
 
 ![Hosts, Power, Storage, Proxmox, Drives, Docker hosts, Network and Photos on the board](screenshots/machines.webp)
 
@@ -293,6 +295,9 @@ Audiobookshelf and Navidrome.
   line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`.
 - **Sun and moon:** sunrise, sunset, day length trend, tonight's moon.
   **Countdown:** days to your dates.
+- **Web page:** any page in a frame, such as a Grafana panel or an app with
+  no integration. The site has to allow being framed; one that doesn't says
+  so in the widget, with a link to open it instead.
 
 ![Links, Search, Clocks, RSS feeds and Releases on the board](screenshots/everyday.webp)
 

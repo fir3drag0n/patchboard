@@ -150,6 +150,8 @@ function build(str: Lookup) {
     poolCritPct: Number(str('POOL_CRIT_PCT') ?? 95),
     diskWarnC: Number(str('DISK_WARN_C') ?? 50),
     diskCritC: Number(str('DISK_CRIT_C') ?? 58),
+    ssdWarnC: Number(str('SSD_WARN_C') ?? 65),
+    ssdCritC: Number(str('SSD_CRIT_C') ?? 75),
     tireLowPsi: Number(str('TIRE_LOW_PSI') ?? 38),
     tireSpreadPsi: Number(str('TIRE_SPREAD_PSI') ?? 3),
 
@@ -250,6 +252,8 @@ function build(str: Lookup) {
       ? { urls: str('CALENDAR_URLS')!.split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^(https?|webcal):\/\//i.test(u)).slice(0, 20) }
       : undefined,
     audiobookshelf: pair('AUDIOBOOKSHELF_URL', 'AUDIOBOOKSHELF_TOKEN'),
+    kavita: pair('KAVITA_URL', 'KAVITA_KEY'),
+    komga: pair('KOMGA_URL', 'KOMGA_KEY'),
     navidrome:
       str('NAVIDROME_URL') && str('NAVIDROME_USERNAME') && str('NAVIDROME_PASSWORD')
         ? { url: trimSlash(str('NAVIDROME_URL')!), username: str('NAVIDROME_USERNAME')!, password: str('NAVIDROME_PASSWORD')! }
@@ -261,6 +265,7 @@ function build(str: Lookup) {
     netdata: str('NETDATA_URL') ? { url: trimSlash(str('NETDATA_URL')!) } : undefined,
     unifi: str('UNIFI_URL') && str('UNIFI_KEY') ? { url: trimSlash(str('UNIFI_URL')!), key: str('UNIFI_KEY')!, verifyTls: str('UNIFI_VERIFY_TLS') === '1' } : undefined,
     tailscale: str('TAILSCALE_KEY') ? { key: str('TAILSCALE_KEY')!, tailnet: str('TAILSCALE_TAILNET') ?? '-' } : undefined,
+    grafana: pair('GRAFANA_URL', 'GRAFANA_TOKEN'),
     prometheus: str('PROMETHEUS_URL') ? { url: trimSlash(str('PROMETHEUS_URL')!), key: str('PROMETHEUS_TOKEN') } : undefined,
     synology:
       str('SYNOLOGY_URL') && str('SYNOLOGY_USERNAME') && str('SYNOLOGY_PASSWORD')
@@ -312,6 +317,18 @@ function build(str: Lookup) {
     syncthing: str('SYNCTHING_URL') && str('SYNCTHING_KEY') ? { url: trimSlash(str('SYNCTHING_URL')!), key: str('SYNCTHING_KEY')!, verifyTls: str('SYNCTHING_VERIFY_TLS') === '1' } : undefined,
     gatus: str('GATUS_URL') ? { url: trimSlash(str('GATUS_URL')!) } : undefined,
     healthchecks: str('HEALTHCHECKS_KEY') ? { url: trimSlash(str('HEALTHCHECKS_URL') ?? 'https://healthchecks.io'), key: str('HEALTHCHECKS_KEY')! } : undefined,
+    traefik: str('TRAEFIK_URL') ? { url: trimSlash(str('TRAEFIK_URL')!), username: str('TRAEFIK_USERNAME'), password: str('TRAEFIK_PASSWORD') } : undefined,
+    npm:
+      str('NPM_URL') && str('NPM_USERNAME') && str('NPM_PASSWORD')
+        ? { url: trimSlash(str('NPM_URL')!), username: str('NPM_USERNAME')!, password: str('NPM_PASSWORD')! }
+        : undefined,
+    pbs:
+      str('PBS_URL') && str('PBS_TOKEN_ID') && str('PBS_SECRET')
+        ? { url: trimSlash(str('PBS_URL')!), tokenId: str('PBS_TOKEN_ID')!, secret: str('PBS_SECRET')!, verifyTls: str('PBS_VERIFY_TLS') === '1' }
+        : undefined,
+    authentik: pair('AUTHENTIK_URL', 'AUTHENTIK_TOKEN'),
+    sitewatcher: str('SITEWATCHER_URL') ? { url: trimSlash(str('SITEWATCHER_URL')!) } : undefined,
+    backrest: str('BACKREST_URL') ? { url: trimSlash(str('BACKREST_URL')!), username: str('BACKREST_USERNAME'), password: str('BACKREST_PASSWORD') } : undefined,
     mailcow: pair('MAILCOW_URL', 'MAILCOW_KEY') ? { ...pair('MAILCOW_URL', 'MAILCOW_KEY')!, queueMax: Number(str('MAILCOW_QUEUE_MAX') ?? 20) || 20 } : undefined,
     beszel:
       str('BESZEL_URL') && str('BESZEL_USERNAME') && str('BESZEL_PASSWORD')

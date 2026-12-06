@@ -1,0 +1,108 @@
+name: Docker Hub
+
+# The released images on Docker Hub as well, copied from GHCR by digest:
+# nothing is rebuilt, so both registries serve the same image. Every release
+# calls this; it copies once the repository has DOCKERHUB_REPO (say
+# sourpatchdad/patchboard, as a variable or a secret) and the
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets, and does nothing without
+# them. Run it by hand to copy a version that was released before.
+# The current release's README becomes the repository's overview there.
+# docs/RELEASING.md has the setup.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The released version to copy, as its tag (v1.23.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      # An `if` can't read a secret, so a step looks and the rest follow it.
+      - id: setup
+        env:
+          REPO: ${{ vars.DOCKERHUB_REPO || secrets.DOCKERHUB_REPO }}
+          USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$REPO" ] && [ -n "$USERNAME" ] && [ -n "$TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docker Hub is not set up for this repository: nothing to copy."
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: docker/setup-buildx-action@v4
+      - if: steps.setup.outputs.ready == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Copy the version's tags, full and slim
+        id: copy
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          TAG: ${{ inputs.tag }}
+          SRC: ghcr.io/${{ github.repository }}
+          DST: docker.io/${{ vars.DOCKERHUB_REPO || secrets.DOCKERHUB_REPO }}
+        run: |
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Not a version tag: $TAG"; exit 1 ;; esac
+          v="${TAG#v}"
+          tags="$v"
+          # A pre-release (1.2.0-rc.1) keeps to its own tag. So does an older
+          # version copied by hand: 1.2, 1 and latest move only when GHCR's
+          # latest is this version.
+          case "$v" in
+            *-*) ;;
+            *)
+              if [ "$(docker buildx imagetools inspect "$SRC:latest" --format '{{json .Manifest.Digest}}')" = "$(docker buildx imagetools inspect "$SRC:$v" --format '{{json .Manifest.Digest}}')" ]; then
+                tags="$v ${v%.*} ${v%%.*} latest"
+                echo "current=true" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+          esac
+          for t in $tags; do
+            for s in "" "-slim"; do
+              docker buildx imagetools create --tag "$DST:$t$s" "$SRC:$t$s"
+            done
+          done
+      # Docker Hub shows the README but has no repository behind it, so the
+      # script turns every relative link and picture into a full address.
+      - if: steps.copy.outputs.current == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      # A failure here leaves the images as copied: the overview is a nicety,
+      # and a token without the right to edit the repository is the usual cause.
+      - name: The README as the overview on Docker Hub
+        if: steps.copy.outputs.current == 'true'
+        continue-on-error: true
+        env:
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ vars.DOCKERHUB_REPO || secrets.DOCKERHUB_REPO }}
+          USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          SHORT: Self-hosted homelab dashboard and start page. Finds your Docker apps and shows what needs you.
+        run: |
+          if [ ! -f scripts/dockerhub-readme.mjs ]; then echo "This version has no overview script: skipped."; exit 0; fi
+          node scripts/dockerhub-readme.mjs "$TAG" > "$RUNNER_TEMP/overview.md"
+          session="$(jq -n --arg u "$USERNAME" --arg p "$TOKEN" '{username: $u, password: $p}' \
+            | curl -fsS -H 'Content-Type: application/json' -d @- https://hub.docker.com/v2/users/login | jq -r .token)"
+          echo "::add-mask::$session"
+          if jq -n --arg short "$SHORT" --rawfile full "$RUNNER_TEMP/overview.md" '{description: $short, full_description: $full}' \
+            | curl -fsS -o /dev/null -X PATCH -H "Authorization: Bearer $session" -H 'Content-Type: application/json' -d @- "https://hub.docker.com/v2/repositories/$REPO/"; then
+            echo "Overview updated."
+          else
+            echo "::warning::Docker Hub refused the overview. The images are copied. The access token needs Read, Write and Delete to edit the repository's description."
+            exit 1
+          fi

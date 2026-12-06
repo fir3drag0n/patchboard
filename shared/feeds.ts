@@ -18,7 +18,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   // Only once Home Assistant reports a printer; see widgetReady.
   printer: ['homeassistant'],
   car: ['tessie'],
-  uptime: ['uptimekuma', 'gatus', 'healthchecks', 'mailcow'],
+  uptime: ['uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'traefik', 'npm', 'pbs', 'authentik', 'backrest', 'sitewatcher'],
   dns: ['pihole', 'adguard'],
   speed: ['speedtest'],
   photos: ['immich'],
@@ -32,7 +32,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   dockerhosts: ['portainer'],
   network: ['unifi', 'tailscale'],
   calendar: ['calendar'],
-  books: ['books'],
+  books: ['books', 'kavita', 'komga'],
   requests: ['overseerr'],
   nextup: ['jellyfin', 'emby'],
   watched: ['tautulli', 'jellyfin', 'emby'],
@@ -42,7 +42,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   documents: ['paperless'],
   nextcloud: ['nextcloud'],
   git: ['gitea'],
-  monitoring: ['netdata', 'prometheus'],
+  monitoring: ['netdata', 'prometheus', 'grafana'],
   miners: ['bitaxe'],
 };
 

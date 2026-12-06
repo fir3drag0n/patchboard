@@ -89,8 +89,10 @@ show there as locked.
 |---|---|---|
 | `POOL_WARN_PCT` | `85` | Storage use that raises a warning, for every pool, volume or array. |
 | `POOL_CRIT_PCT` | `95` | Storage use that raises an alarm. |
-| `DISK_WARN_C` | `50` | Drive temperature, in Celsius, that raises a warning. |
-| `DISK_CRIT_C` | `58` | Drive temperature that raises an alarm. |
+| `DISK_WARN_C` | `50` | Hard drive temperature, in Celsius, that raises a warning. Also covers a drive whose kind the server doesn't report. |
+| `DISK_CRIT_C` | `58` | Hard drive temperature that raises an alarm. |
+| `SSD_WARN_C` | `65` | SSD and NVMe drive temperature that raises a warning. TrueNAS, Unraid (API 4.8 and later) and Synology say which drives are SSDs; on QNAP, "SSD" or "NVMe" in the model name decides. |
+| `SSD_CRIT_C` | `75` | SSD and NVMe drive temperature that raises an alarm. |
 | `TIRE_LOW_PSI` | `38` | A tire under this pressure warns. `0` turns it off. |
 | `TIRE_SPREAD_PSI` | `3` | A tire this far under the fullest one warns. `0` turns it off. |
 | `CHECK_DOMAINS` | empty | Your own domains, comma-separated. Patchboard checks app links on them, as well as private and Tailscale addresses. |
@@ -185,7 +187,7 @@ App catalog) gives you today's apps as a starting file.
 | `icon` | A [dashboard icons](https://dashboardicons.com) name (`plex.png`), a URL, or a site path. Fetched once and served from Patchboard, so a plain-HTTP icon still shows over HTTPS. |
 | `container` | The Docker container. Gives the tile its status and a container page. |
 | `expectStopped` | `true` for one-shot jobs, so their exit raises no alert. |
-| `check` | `false` skips the reachability check; a URL checks that address instead of `href`. |
+| `check` | `false` skips the reachability check; a URL checks that address instead of `href`. On a private or Tailscale address the check accepts a self-signed certificate. |
 
 Saving the file reloads it. App catalog lists entries whose container is
 missing, and running apps the file leaves out.

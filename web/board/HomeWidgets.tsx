@@ -3,7 +3,7 @@
 // Overseerr requests.
 
 import { HoldButton } from '../components/Hold.tsx';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { haActionFor, HA_WIDGETS, parseEntities } from '../../shared/ha.ts';
 import type { WidgetType } from '../../shared/board.ts';
@@ -289,7 +289,7 @@ function Beats({ m }: { m: KumaMonitor }) {
 }
 
 /** Uptime Kuma, Gatus and Healthchecks.io in one list; a link out only when there's one of them. */
-const MONITOR_SOURCES = ['uptimekuma', 'gatus', 'healthchecks', 'mailcow'] as const;
+const MONITOR_SOURCES = ['uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'traefik', 'npm', 'pbs', 'authentik', 'backrest', 'sitewatcher'] as const;
 
 export function UptimeWidget({ now }: { now: number }) {
   const { snap } = useStore();
@@ -527,26 +527,45 @@ export function CalendarWidget({ now }: { now: number }) {
 
 // ---------- Books ----------
 
+/** Hardcover or Goodreads, Kavita and Komga in one widget; a heading for each only when there is more than one. */
+const BOOK_SOURCES = ['books', 'kavita', 'komga'] as const;
+
 export function BooksWidget() {
-  const { state, data } = useSource<BooksData>('books');
+  const books = useSource<BooksData>(BOOK_SOURCES[0]);
+  const kavita = useSource<BooksData>(BOOK_SOURCES[1]);
+  const komga = useSource<BooksData>(BOOK_SOURCES[2]);
   const { limit = 4 } = useWidget();
-  if (!state || !data) return null;
+  const set = [books, kavita, komga].filter((x) => x.state);
+  const lists = set.flatMap((x) => (x.data ? [x.data] : []));
+  if (!set.length || !lists.length) return null;
+  const one = lists.length === 1 ? lists[0] : undefined;
   return (
-    <Section title="Books" source={state} className="books" count="reading now" action={{ label: `Open ${data.source}`, href: data.webUrl }}>
-      {!data.books.length ? (
-        <Empty>Nothing on the currently-reading shelf.</Empty>
-      ) : (
-        <ul className="book-list">
-          {data.books.slice(0, limit).map((b, i) => (
-            <li key={`${b.title}-${i}`}>
-              {b.cover ? <img className="book-cover" src={b.cover} alt="" /> : <span className="book-cover book-blank" aria-hidden />}
-              <span className="book-text">
-                <span className="book-title">{b.title}</span>
-                {b.author && <span className="book-author">{b.author}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+    <Section title="Books" source={set.length === 1 ? set[0].state : undefined} className="books" count="reading now" action={one ? { label: `Open ${one.source}`, href: one.webUrl } : undefined}>
+      {lists.every((d) => !d.books.length) && <Empty>{one && one.source !== 'Kavita' && one.source !== 'Komga' ? 'Nothing on the currently-reading shelf.' : 'Nothing in progress.'}</Empty>}
+      {lists.map(
+        (d) =>
+          d.books.length > 0 && (
+            <Fragment key={d.source}>
+              {!one && (
+                <h3 className="listen-sub">
+                  <a href={d.webUrl} target="_blank" rel="noreferrer">
+                    {d.source}
+                  </a>
+                </h3>
+              )}
+              <ul className="book-list">
+                {d.books.slice(0, limit).map((b, i) => (
+                  <li key={`${b.title}-${i}`}>
+                    {b.cover ? <img className="book-cover" src={b.cover} alt="" /> : <span className="book-cover book-blank" aria-hidden />}
+                    <span className="book-text">
+                      <span className="book-title">{b.title}</span>
+                      {(b.author || b.progress !== undefined) && <span className="book-author">{[b.author, b.progress !== undefined ? `${Math.round(b.progress * 100)}%` : ''].filter(Boolean).join(' · ')}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ),
       )}
     </Section>
   );
@@ -642,6 +661,7 @@ export function NetworkWidget({ now }: { now: number }) {
   const state = unifi.state ?? ts.state;
   if (!state) return null;
   const off = unifi.data?.devices.filter((d) => !d.online) ?? [];
+  const quiet = useStore().snap?.ignoredAlerts ?? [];
   const soon = (d: TailnetData['devices'][number]) => d.keyExpires != null && d.keyExpires - now < 7 * 86_400_000;
   const machines = [...(ts.data?.devices ?? [])].sort((a, b) => Number(soon(b)) - Number(soon(a)) || Number(b.online) - Number(a.online));
   return (
@@ -660,10 +680,10 @@ export function NetworkWidget({ now }: { now: number }) {
           {off.length > 0 && (
             <ul className="drive-list">
               {off.slice(0, limit).map((d) => (
-                <li key={d.id} className="drive-warn">
-                  <span className="drive-dot" aria-hidden />
+                <li key={d.id} className={quiet.includes(`unifi-${d.id}`) ? 'drive-ok' : 'drive-warn'}>
+                  <span className="drive-dot" aria-hidden style={quiet.includes(`unifi-${d.id}`) ? { opacity: 0.35 } : undefined} />
                   <span className="drive-name">{d.name}</span>
-                  <span className="drive-model">Offline</span>
+                  <span className="drive-model">{quiet.includes(`unifi-${d.id}`) ? 'Offline, ignored' : 'Offline'}</span>
                   <span />
                   <span />
                 </li>
@@ -699,52 +719,50 @@ export function NetworkWidget({ now }: { now: number }) {
   );
 }
 
-/** Fork: Internet, WAN and Wi-Fi at a glance from the gateway's health. */
+/** The gateway's own view of the line out: is the internet up, how fast is it now, and its last speed test. */
 function UnifiHealthRows({ h, now }: { h: NonNullable<UnifiData['health']>; now: number }) {
-  const mbit = (bps?: number) => (bps == null ? '–' : `${(bps * 8) / 1e6 >= 10 ? Math.round((bps * 8) / 1e6) : ((bps * 8) / 1e6).toFixed(1)} Mbit/s`);
+  const mbps = (bytesPerSec?: number) => {
+    if (bytesPerSec == null) return '?';
+    const m = (bytesPerSec * 8) / 1e6;
+    return m >= 10 ? String(Math.round(m)) : m.toFixed(1);
+  };
+  const PARTS: Record<string, string> = { www: 'Internet', wan: 'WAN', wlan: 'Wi-Fi', lan: 'LAN', vpn: 'VPN' };
   const www = h.status.find((s) => s.part === 'www')?.status;
-  const bad = h.status.filter((s) => s.status !== 'ok');
-  const NAMES: Record<string, string> = { www: 'Internet', wan: 'WAN', wlan: 'Wi-Fi', lan: 'LAN', vpn: 'VPN' };
+  const bad = h.status.filter((s) => s.status !== 'ok' && s.part !== 'www');
   return (
     <dl className="ledger net-health">
       <div className="ledger-row">
         <dt>Internet</dt>
         <dd className={www && www !== 'ok' ? 'crit-text' : undefined}>
-          {www === 'ok' ? 'Online' : (www ?? '–')}
-          {h.latencyMs != null && `, ${h.latencyMs} ms`}
-          {h.uptimeSec != null && `, up ${uptime(h.uptimeSec)}`}
+          {[www === 'ok' ? 'Online' : www === 'error' ? 'Down' : www === 'warning' ? 'Trouble' : null, h.latencyMs != null ? `${h.latencyMs} ms` : null, h.uptimeSec != null ? `up ${uptime(h.uptimeSec)}` : null].filter(Boolean).join(', ') || 'No reading'}
         </dd>
       </div>
       {(h.isp || h.wanIp) && (
         <div className="ledger-row">
-          <dt>{h.isp ?? 'WAN'}</dt>
+          <dt>{h.isp ?? 'Address'}</dt>
           <dd className="mono">{h.wanIp ?? ''}</dd>
         </div>
       )}
-      <div className="ledger-row">
-        <dt>Now</dt>
-        <dd>↓ {mbit(h.downBps)} ↑ {mbit(h.upBps)}</dd>
-      </div>
+      {(h.downBps != null || h.upBps != null) && (
+        <div className="ledger-row">
+          <dt>Now</dt>
+          <dd>
+            {mbps(h.downBps)} down, {mbps(h.upBps)} up Mbps
+          </dd>
+        </div>
+      )}
       {h.speedtest && (
         <div className="ledger-row">
           <dt>Speed test</dt>
           <dd>
-            ↓ {Math.round(h.speedtest.down)} ↑ {Math.round(h.speedtest.up)} Mbit/s{h.speedtest.at ? `, ${ago(h.speedtest.at, now)} ago` : ''}
-          </dd>
-        </div>
-      )}
-      {(h.wlanClients != null || h.lanClients != null) && (
-        <div className="ledger-row">
-          <dt>Clients</dt>
-          <dd>
-            {h.wlanClients ?? 0} Wi-Fi, {h.lanClients ?? 0} LAN
+            {Math.round(h.speedtest.down)} down, {Math.round(h.speedtest.up)} up Mbps{h.speedtest.at ? `, ${ago(h.speedtest.at, now)} ago` : ''}
           </dd>
         </div>
       )}
       {bad.length > 0 && (
         <div className="ledger-row">
-          <dt>Status</dt>
-          <dd className="warn-text">{bad.map((s) => `${NAMES[s.part] ?? s.part}: ${s.status}`).join(', ')}</dd>
+          <dt>Check</dt>
+          <dd className="warn-text">{bad.map((s) => `${PARTS[s.part] ?? s.part}: ${s.status}`).join(', ')}</dd>
         </div>
       )}
     </dl>

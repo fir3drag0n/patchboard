@@ -34,7 +34,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   dockerhosts: { label: 'Portainer', setup: 'portainer' },
   network: { label: 'UniFi or Tailscale', setup: 'unifi' },
   calendar: { label: 'a calendar', setup: 'calendar' },
-  books: { label: 'Hardcover or Goodreads', setup: 'hardcover' },
+  books: { label: 'Hardcover, Goodreads, Kavita or Komga', setup: 'hardcover' },
   requests: { label: 'Overseerr or Jellyseerr', setup: 'overseerr' },
   wake: { label: 'Wake-on-LAN machines', setup: 'wake' },
   nextup: { label: 'Jellyfin or Emby', setup: 'jellyfin' },
@@ -45,7 +45,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   documents: { label: 'Paperless-ngx', setup: 'paperless' },
   nextcloud: { label: 'Nextcloud', setup: 'nextcloud' },
   git: { label: 'Gitea or Forgejo', setup: 'gitea' },
-  monitoring: { label: 'Netdata or Prometheus', setup: 'netdata' },
+  monitoring: { label: 'Netdata, Prometheus or Grafana', setup: 'netdata' },
   halist: { label: 'Home Assistant', setup: 'homeassistant' },
   climate: { label: 'Home Assistant', setup: 'homeassistant' },
   shades: { label: 'Home Assistant', setup: 'homeassistant' },
@@ -53,9 +53,6 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   rooms: { label: 'Home Assistant', setup: 'homeassistant' },
   miners: { label: 'BitAxe', setup: 'bitaxe' },
 };
-
-/** Where to set up what a widget needs. */
-export const setupHref = (t: WidgetType): string => `/settings?tab=connections&setup=${NEEDS[t]?.setup ?? ''}`;
 
 /** The widgets a layout would drop here, by name, for a note beside it. */
 export function leftOut(board: Board, snap: Snapshot | null | undefined): string[] {

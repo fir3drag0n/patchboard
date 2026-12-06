@@ -70,7 +70,7 @@ done.
 Then connect what you run. Settings, Connections opens on the apps it found
 running, addresses filled in: Sonarr, Radarr, Prowlarr, Lidarr and Readarr
 connect with one press, most others with one pasted key.
-[71 integrations](docs/INTEGRATIONS.md).
+[81 integrations](docs/INTEGRATIONS.md).
 
 - **TrueNAS SCALE:** Apps, Discover Apps, the three dots, Install via YAML,
   then paste [examples/truenas.yml](examples/truenas.yml) with your pool's
@@ -93,7 +93,8 @@ Good to know:
 - **Tags:** `latest` for releases (about weekly), `1` to stay on 1.x, `edge`
   for the beta, `dev` for work in progress. `latest-slim` is about 90 MB
   smaller and can't update containers. Either idles at about 50 MB of
-  memory. [RELEASING.md](docs/RELEASING.md)
+  memory. Releases are on Docker Hub too, as `sourpatchdad/patchboard`;
+  `edge` and `dev` are on GHCR only. [RELEASING.md](docs/RELEASING.md)
 - **An API and an MCP endpoint** for scripts, Home Assistant and AI
   assistants. [API.md](docs/API.md)
 

@@ -10,8 +10,8 @@ import { checkUrl } from '../adapters/checks.ts';
 import { auditCatalog, guessFromImage } from '../catalog-audit.ts';
 import { mergeCatalog, pickLabels } from '../labels.ts';
 import { DEFAULT_BOARD, validateBoard } from '../../shared/board.ts';
-import { computeAlerts, stoppedDetail } from '../alerts.ts';
-import { kvSet } from '../db.ts';
+import { computeAlerts, IGNORABLE_ALERT, IGNORED_ALERTS, stoppedDetail } from '../alerts.ts';
+import { kvGet, kvSet } from '../db.ts';
 import { normalizeImage, pendingUpdates, recordDiunNotice, settleUpdates } from '../updates.ts';
 
 const ctr = (name: string, over: Partial<Container> = {}): Container => ({
@@ -387,6 +387,11 @@ test('Portainer: a down environment is critical; unhealthy containers warn', () 
   assert.deepEqual(alerts.filter((a) => a.source === 'portainer').map((a) => [a.subject, a.level]), [['old', 'critical'], ['pi', 'warn']]);
 });
 
+test('Grafana: its firing alerts join Needs attention like the other monitors, linked to its alert list', () => {
+  const alerts = computeAlerts(sources({ grafana: { webUrl: 'http://grafana/alerting/list?view=state', alerts: [{ id: 'ec81', name: 'Disk nearly full', severity: 'critical' }, { id: 'cbab', name: 'Backup is late', severity: 'warn' }] } }), catalog());
+  assert.deepEqual(alerts.filter((a) => a.source === 'grafana').map((a) => [a.id, a.title, a.level, a.href]), [['grafana-ec81', 'Disk nearly full', 'critical', 'http://grafana/alerting/list?view=state'], ['grafana-cbab', 'Backup is late', 'warn', 'http://grafana/alerting/list?view=state']]);
+});
+
 test('Netdata and Prometheus: firing alerts join Needs attention at their own severity, linked back', () => {
   const alerts = computeAlerts(
     sources({
@@ -410,6 +415,27 @@ test('UniFi and Tailscale: an offline device warns; a key expiring within a week
   );
   const mine = alerts.filter((a) => a.source === 'unifi' || a.source === 'tailscale');
   assert.deepEqual(mine.map((a) => [a.subject, a.level]), [['pi', 'critical'], ['Garage AP', 'warn'], ['laptop', 'warn']]);
+});
+
+test('UniFi: an ignored offline device stays quiet until it is online again, then its next drop is reported', () => {
+  const unifi = (online: boolean) => sources({ unifi: { clients: 3, sites: 1, webUrl: 'http://u', devices: [{ id: 'a', name: 'Garage AP', online, site: 'Default' }, { id: 'b', name: 'Shed AP', online: false, site: 'Default' }] } });
+  const offline = (online: boolean) => computeAlerts(unifi(online), catalog()).filter((a) => a.source === 'unifi').map((a) => a.subject);
+  try {
+    // 'unifi-gone' is a device since removed from the console: its ignore goes too.
+    kvSet(IGNORED_ALERTS, ['unifi-a', 'unifi-gone']);
+    assert.deepEqual(offline(false), ['Shed AP']);
+    assert.deepEqual(kvGet(IGNORED_ALERTS), ['unifi-a']);
+    // UniFi not answering says nothing about the device: the ignore holds.
+    computeAlerts(sources({}), catalog());
+    assert.deepEqual(kvGet(IGNORED_ALERTS), ['unifi-a']);
+    assert.deepEqual(offline(true), ['Shed AP']);
+    assert.deepEqual(kvGet(IGNORED_ALERTS), []);
+    assert.deepEqual(offline(false), ['Garage AP', 'Shed AP']);
+  } finally {
+    kvSet(IGNORED_ALERTS, null);
+  }
+  // Only an offline UniFi device takes an Ignore.
+  assert.deepEqual(['unifi-a', 'unifi-28:70:4e:aa:bb:cc', 'unifi-', 'ctr-down-plex', 'unifi-a/../b', `unifi-${'x'.repeat(121)}`].map((id) => IGNORABLE_ALERT.test(id)), [true, true, false, false, false, false]);
 });
 
 test('the whole *arr family raises stuck imports and health errors under its own name', () => {

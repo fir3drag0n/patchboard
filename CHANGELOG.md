@@ -1,5 +1,104 @@
 # Changelog
 
+## 1.28.1 (2026-12-06)
+
+- **Self-signed certificates no longer read as down.** An app link to
+  HTTPS on a private or Tailscale address, such as Frigate's sign-in port,
+  Proxmox or TrueNAS, raised "isn't answering" because the reachability
+  check rejected the app's own certificate. The check now accepts that
+  certificate there, since it only asks whether the app answers and sends
+  nothing to it. Links on your own domains (CHECK_DOMAINS) still get the
+  full certificate check.
+
+## 1.28.0 (2026-12-06)
+
+- **SiteWatcher:** each site on a SiteWatcher status page joins the Uptime
+  widget, with its uptime over the last day and its recent checks. A site
+  that is down right now shows in Needs attention; one that failed earlier
+  and recovered only shows a lower uptime. It needs only the page's address,
+  public or private link. Tested against a SiteWatcher built from its main
+  branch and against its public demo. Thanks to NikKurkov (#24).
+
+## 1.27.0 (2026-12-06)
+
+- **SSDs get their own temperature limits.** Settings, Alerts, Drives now
+  has a second pair for SSD and NVMe drives (65 and 75 °C to start), so a
+  warm cache drive no longer lands in Needs attention under limits meant for
+  hard drives. TrueNAS, Unraid and Synology report which drives are SSDs;
+  on QNAP, "SSD" or "NVMe" in the model name decides. A drive of unknown
+  kind keeps the hard drive limits. Unraid needs API 4.8 or later to tell
+  them apart. Thanks to leberblock for the idea (#25).
+
+## 1.26.0 (2026-12-04)
+
+- **A Web page widget:** any page in a frame, such as a Grafana panel or an
+  app Patchboard has no integration for, at one of three heights. Patchboard
+  still refuses to frame anything else: only the sites your boards name are
+  let in, so a new one shows after a reload. A site that doesn't allow being
+  framed says so in the widget, with a link to open it instead.
+- **Kavita and Komga:** what you are part-way through now shows in the Books
+  widget, with covers and how far along. Kavita gives its On Deck shelf,
+  Komga its books in progress. The widget shows each under its own heading
+  when you connect more than one. Tested against Kavita 0.9 and Komga 1.30.
+- **Backrest:** each backup plan joins the Uptime widget, with its recent
+  backups. A plan whose last backup failed shows in Needs attention with what
+  restic said, until a later backup succeeds. It needs only Backrest's
+  address, plus a name and password if sign-in is on there.
+
+## 1.25.0 (2026-12-04)
+
+- **Traefik:** every route you defined joins the Uptime widget. A route
+  Traefik refused, or one whose servers all fail their health check, shows in
+  Needs attention with the reason. It needs only the address the dashboard
+  answers on, plus a name and password if you put a login in front of it.
+  Tested against Traefik 2.11 and 3.8.
+- **Nginx Proxy Manager:** every host that is switched on joins the Uptime
+  widget, with the certificates they use. A host nginx could not load, or a
+  certificate within a week of running out, shows in Needs attention. Sign
+  in with a view-only user you add for Patchboard. Tested against 2.17.
+- **Proxmox Backup Server:** each datastore joins the Uptime widget, with one
+  line for its jobs. A datastore that is nearly full or unreadable, or a
+  backup, sync, verify or prune whose last run failed, shows in Needs
+  attention until a later run puts it right. Connect it with an API token
+  that has the Audit role. Tested against 4.2.
+- **authentik:** each outpost joins the Uptime widget, with one line for the
+  workers. An outpost that has gone quiet, or no worker running, shows in
+  Needs attention. Connect it with an administrator's API token. Tested
+  against 2025.6 and 2026.11.
+
+## 1.24.0 (2026-12-04)
+
+- **Grafana:** alerts firing in Grafana now join Needs attention and the
+  Monitoring alerts widget, beside Netdata and Prometheus. Connect it with a
+  Viewer service account token. Silenced alerts stay out. Tested against
+  Grafana 9.5 and 13.
+- **Fewer scanner findings in the image:** the image now takes Alpine's
+  current package fixes at build time and no longer carries npm, which the
+  server never used. On Docker Scout that takes the slim image from 1
+  critical and 30 high findings to 2 high, both in Alpine packages with no
+  fix published yet. None were in Patchboard's own dependencies.
+- **On Docker Hub:** releases are also published as
+  `sourpatchdad/patchboard`, the same images as on GHCR.
+
+## 1.23.0 (2026-12-04)
+
+- **The internet connection in the Network widget:** with a UniFi gateway,
+  the widget now shows whether the internet is up, its latency and uptime,
+  your provider and address, traffic right now and the gateway's last speed
+  test. It reads the first site with the API key you already entered; a
+  console that doesn't give it shows the widget as before.
+- **Ignore an offline UniFi device:** an access point or switch you unplugged
+  on purpose no longer sits in Needs attention. Press Ignore beside it and it
+  stays quiet until it is online again; a line under the list names what you
+  ignored, with Report again to take it back.
+- **Docs:** the README's count of integrations (it said 71; there are 72)
+  now comes from the list itself, and CI fails when the two differ.
+- **Cleanup:** removed styles for 14 class names nothing uses any more and
+  four functions nothing calls. Nothing on screen changes.
+
+The first two came from [fir3drag0n's fork](https://github.com/fir3drag0n/patchboard),
+written again here.
+
 ## 1.22.2 (2026-12-03)
 
 - **Emby shows what you watched:** Emby 4.8 and later leave the date of a

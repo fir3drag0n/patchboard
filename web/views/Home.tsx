@@ -2,7 +2,7 @@
 // one sentence; space goes to what is new, in progress, broken or coming up.
 
 import { useChartTip } from '../components/ChartTip.tsx';
-import { AlertIgnoreButton, IgnoreButton } from '../components/Actions.tsx';
+import { IgnoreButton } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -23,6 +23,7 @@ import type {
   ReleaseItem,
   TraktData,
   WeatherData,
+  UnifiData,
 } from '../../shared/types.ts';
 import { Board, cachedWidgetTypes, Vitals } from '../board/Board.tsx';
 import { getAppearance, useAppearance } from '../lib/appearance.ts';
@@ -172,6 +173,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
             <h2 className="status-line">{status.text}</h2>
           )}
           {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} />}
+          {!attentionCard && !attentionOff && <IgnoredDevices />}
           <Overnight now={now} />
         </div>
       </div>}
@@ -255,7 +257,7 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
  * worst first, each one a link to its fix. Three show; the rest open in place.
  */
 function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
-  const { snap } = useStore();
+  const readOnly = useStore().snap?.readOnly;
   const [all, setAll] = useState(false);
   // On a phone the why stays folded, like a tooltip: tap a line without a link to read it.
   const [told, setTold] = useState<string | null>(null);
@@ -332,12 +334,7 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
         ) : (
           <span tabIndex={-1}>{body}</span>
         )}
-        {/* Fork: an offline UniFi device can be ignored right here, too. */}
-        {!snap?.readOnly && a.id.startsWith('unifi-') && (
-          <div className="head-alert-ignore">
-            <AlertIgnoreButton id={a.id} ignored={false} />
-          </div>
-        )}
+        {!readOnly && a.subject && a.source === 'unifi' && <IgnoreButton name={a.subject} alert={a.id} ignored={false} compact />}
       </li>
     );
   };
@@ -404,6 +401,27 @@ function blindSpot(snap: NonNullable<ReturnType<typeof useStore>['snap']>): stri
   return down.length === 1 ? t("Can't reach {name}.", { name: down[0] }) : t("Can't reach {n} connections.", { n: count(down.length) });
 }
 
+/** Offline network devices ignored by hand, each with the way back. Nothing ignored, nothing shown. */
+function IgnoredDevices() {
+  const { snap } = useStore();
+  const ids = snap?.readOnly ? [] : (snap?.ignoredAlerts ?? []);
+  if (!ids.length) return null;
+  const unifi = snap?.sources.unifi?.data as UnifiData | undefined;
+  return (
+    <p className="alert-ignored">
+      {t('Ignored while offline:')}{' '}
+      {ids.map((id) => {
+        const name = unifi?.devices.find((d) => `unifi-${d.id}` === id)?.name ?? id.slice(6);
+        return (
+          <span key={id}>
+            {name} <IgnoreButton name={name} alert={id} ignored compact label={t('Report again')} />
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
 export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
   const { snap } = useStore();
   const blind = snap ? blindSpot(snap) : null;
@@ -417,7 +435,7 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
       </p>
     </div>
   );
-  if (!alerts.length) return <Section title="Needs attention" className="attention">{clear}</Section>;
+  if (!alerts.length) return <Section title="Needs attention" className="attention">{clear}<IgnoredDevices /></Section>;
   return (
     <Section title="Needs attention" count={serious || undefined} className="attention">
       {clear}
@@ -446,17 +464,12 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
               )}
               {/* A stopped container you switched off on purpose: one click and it stays quiet until it runs again. */}
               {!snap?.readOnly && a.subject && /^ctr-(down|parked)-/.test(a.id) && <IgnoreButton name={a.subject} ignored={false} compact />}
-              {!snap?.readOnly && a.id.startsWith('unifi-') && <AlertIgnoreButton id={a.id} ignored={false} />}
+              {!snap?.readOnly && a.subject && a.source === 'unifi' && <IgnoreButton name={a.subject} alert={a.id} ignored={false} compact />}
             </li>
           );
         })}
       </ul>
-      {!snap?.readOnly && (snap?.ignoredAlerts ?? []).length > 0 && (
-        <p className="alert-ignored-note">
-          {tn((snap?.ignoredAlerts ?? []).length, 'One offline device ignored.', '{n} offline devices ignored.')}{' '}
-          {(snap?.ignoredAlerts ?? []).map((id) => <AlertIgnoreButton key={id} id={id} ignored label={t('Report again')} />)}
-        </p>
-      )}
+      <IgnoredDevices />
     </Section>
   );
 }

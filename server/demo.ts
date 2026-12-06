@@ -1259,12 +1259,12 @@ export function demoAdapters(): Adapter[] {
           { name: 'cache', used: 0.42 * T, total: 1 * T },
         ],
         disks: [
-          { name: 'parity', role: 'parity', status: 'ok', tempC: 34 },
+          { name: 'parity', role: 'parity', status: 'ok', tempC: 34, solid: false },
           { name: 'disk1', role: 'data', status: 'ok', tempC: 36 },
           { name: 'disk2', role: 'data', status: 'ok', tempC: 37 },
           { name: 'disk3', role: 'data', status: 'ok' },
           { name: 'disk4', role: 'data', status: 'ok', tempC: 38 },
-          { name: 'cache', role: 'cache', status: 'ok', tempC: 44 },
+          { name: 'cache', role: 'cache', status: 'ok', tempC: 56, solid: true },
         ],
       };
     }),
@@ -1327,6 +1327,7 @@ export function demoAdapters(): Adapter[] {
       clients: 37,
       sites: 1,
       webUrl: 'https://unifi.local',
+      health: { status: [{ part: 'wan', status: 'ok' }, { part: 'www', status: 'ok' }, { part: 'wlan', status: 'ok' }, { part: 'lan', status: 'ok' }], wanIp: '203.0.113.24', isp: 'Fiberline', latencyMs: 6, uptimeSec: 23 * 86_400 + 4 * 3600, downBps: Math.round(4.2e6 + 2.5e6 * Math.sin(Date.now() / 41_000)), upBps: Math.round(0.6e6 + 0.3e6 * Math.sin(Date.now() / 29_000)), speedtest: { down: 912, up: 884, at: Date.now() - 5 * H } },
       devices: [
         { id: 'g', name: 'Cloud Gateway', model: 'UCG-Ultra', online: true, site: 'Default' },
         { id: 's', name: 'Office switch', model: 'USW-Lite-8-PoE', online: true, site: 'Default' },

@@ -5,7 +5,7 @@
 // Runtime code is fine here: no Node or DOM use.
 
 import { HA_WIDGETS, parseEntities } from './ha.ts';
-import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, groupsField, reposField, searchUrlField, symbolsField, type WidgetField, zonesField } from './fields.ts';
+import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, type WidgetField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
 
 export type WidgetType =
@@ -54,6 +54,7 @@ export type WidgetType =
   | 'markets'
   | 'sky'
   | 'countdown'
+  | 'frame'
   | 'managers'
   | 'documents'
   | 'nextcloud'
@@ -366,7 +367,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   dns: { name: 'Ad blocking', about: 'Pi-hole or AdGuard Home: what it blocked today, and Pause for 5, 30 or 60 minutes.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   speed: { name: 'Internet', about: 'Speedtest Tracker: the latest download, upload and ping, and the last day as a line.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   calendar: { name: 'Calendar', about: 'The days ahead from your iCal calendars: Google, iCloud, Outlook, Nextcloud and more.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 1, 40] } },
-  books: { name: 'Books', about: 'Hardcover or Goodreads: what you are reading now, with covers.', size: 's', sizes: ANY, removable: true, multiple: false, options: { limit: [4, 1, 12] } },
+  books: { name: 'Books', about: 'What you are reading now, with covers: Hardcover or Goodreads, and the books in progress on Kavita or Komga.', size: 's', sizes: ANY, removable: true, multiple: false, options: { limit: [4, 1, 12] } },
   notes: { name: 'Notes', about: 'A note or checklist the whole house shares. Lines starting with "- [ ]" become checkboxes.', size: 's', sizes: ANY, removable: true, multiple: true, options: {} },
   network: { name: 'Network', about: 'UniFi and Tailscale: clients, devices online or offline, and tailnet keys about to expire.', size: 's', sizes: ANY, removable: true, multiple: false, options: { limit: [6, 1, 50] } },
   dockerhosts: { name: 'Docker hosts', about: 'Portainer: every Docker environment, up or down, with running, stopped and unhealthy containers.', size: 's', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 1, 60] } },
@@ -414,7 +415,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   documents: { name: 'Documents', about: 'Paperless-ngx: documents waiting in the inbox, and how many it holds.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   nextcloud: { name: 'Nextcloud', about: 'Files, people on today, free space, and app updates waiting.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   git: { name: 'Git', about: 'Gitea or Forgejo: notifications waiting and how many repositories it holds.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
-  monitoring: { name: 'Monitoring alerts', about: 'Alerts firing now in Netdata or Prometheus, critical first, each linking back to where it fired.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [6, 1, 20] } },
+  monitoring: { name: 'Monitoring alerts', about: 'Alerts firing now in Netdata, Prometheus or Grafana, critical first, each linking back to where it fired.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [6, 1, 20] } },
   halist: { name: 'List', about: 'A Home Assistant to-do list, such as Shopping list or Chores: tick items off and add new ones, from any screen, wall tablets too.', size: 's', sizes: ANY, removable: true, multiple: true, options: { limit: [12, 3, 40] } },
   climate: { name: 'Thermostat', about: "A Home Assistant thermostat: the temperature inside, what it's set to with minus and plus, and whether it's heating or cooling.", size: 's', sizes: ANY, removable: true, multiple: true, options: {} },
   shades: { name: 'Shades', about: 'Home Assistant blinds, shades and curtains: how far open each is, and open, stop or close. Garage doors and gates show their state only.', size: 's', sizes: ANY, removable: true, multiple: true, options: {} },
@@ -423,6 +424,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   rooms: { name: 'Rooms', about: "Each room's temperature from Home Assistant, with a strip of its last day.", size: 'm', sizes: ANY, removable: true, multiple: true, options: {} },
   chores: { name: 'Chores', about: "Things done every so often, like watering the plants or changing a filter: the days since each was last done, and Done to start the count again, from any screen, wall tablets too.", size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [choresField] } },
   countdown: { name: 'Countdown', about: 'Days until the dates you name: a trip, a birthday, the holidays. A date without a year comes around every year.', size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [eventsField] } },
+  frame: { name: 'Web page', about: 'Any web page in a frame: a Grafana panel, a camera page, an app that has no integration. The site has to allow being shown inside another page.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { fields: [frameUrlField, frameHeightField] } },
   rss: { name: 'RSS feeds', about: 'The newest posts from any RSS or Atom feeds you list, no reader app needed. Patchboard fetches them every 15 minutes.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 2, 30], fields: [feedsField] } },
   releases: { name: 'Releases', about: "The newest release of the GitHub projects you follow, such as the apps you run, checked every hour.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 20], fields: [reposField] } },
   cameras: { name: 'Cameras', about: "Frigate: each camera's newest frame, refreshed every 5 seconds while on screen (tap one to watch it live), and what the cameras that detect saw today. Anyone who can open this board sees the pictures.", size: 'w', sizes: ANY, removable: true, multiple: true, options: { limit: [6, 1, 20], styles: [['', 'Frames and today'], ['big', 'Large frames']], fields: [camerasField] } },
