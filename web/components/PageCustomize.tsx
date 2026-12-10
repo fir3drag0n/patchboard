@@ -2,8 +2,10 @@
 // drag into order, and lists of things to hide (feeds, shows, stacks). Saved
 // on the server when you press Done, so every device and Home widget follows.
 
+import { Arrow } from './ui.tsx';
 import { useModal } from '../lib/modal.ts';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useLongPress } from '../lib/longpress.ts';
 import type { PageId, PageSettings } from '../../shared/pages.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { useStore } from '../lib/store.tsx';
@@ -38,10 +40,14 @@ export function CustomizePage({ page, title, sections, lists }: { page: PageId; 
   const { snap } = useStore();
   const saved = usePage(page);
   const [open, setOpen] = useState(false);
+  // A phone: hold a section's heading and Customize opens, as holding a card on a board opens Arrange.
+  const [pageEl, setPageEl] = useState<HTMLElement | null>(null);
+  const hold = useCallback(() => setOpen(true), []);
+  useLongPress(pageEl, '.section-head, .stack-head', hold, !open && !snap?.readOnly);
   if (snap?.readOnly) return null;
   return (
     <>
-      <button type="button" className="button button-quiet page-customize" onClick={() => setOpen(true)}>
+      <button type="button" className="button button-quiet page-customize" ref={(b) => setPageEl(b?.closest<HTMLElement>('.page, .reader-layout') ?? null)} onClick={() => setOpen(true)}>
         {tr('Customize')}
       </button>
       {open && <Panel page={page} title={title} sections={sections ?? []} lists={lists ?? []} saved={saved} onClose={() => setOpen(false)} />}
@@ -129,10 +135,10 @@ function Panel({ page, title, sections, lists, saved, onClose }: { page: PageId;
                         </label>
                         <span className="arrange-btns">
                           <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(id, -1)} aria-label={tr('Move {name} up', { name: label(id)?.label ?? '' })}>
-                            ↑
+                            <Arrow to="up" />
                           </button>
                           <button type="button" className="cell-btn" disabled={i === ids.length - 1} onClick={() => step(id, 1)} aria-label={tr('Move {name} down', { name: label(id)?.label ?? '' })}>
-                            ↓
+                            <Arrow to="down" />
                           </button>
                         </span>
                       </li>

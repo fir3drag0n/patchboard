@@ -2,6 +2,8 @@
 // logs, how it's wired, what changed, and the runbook section that applies.
 // When something is wrong, the runbook moves to the top.
 
+import { Roll } from '../components/Roll.tsx';
+import { CertChanged } from '../components/CertTrust.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { Attention } from './Home.tsx';
 import { QUEUE_NAMES } from '../board/HomeWidgets.tsx';
@@ -140,7 +142,7 @@ export function ContainerPage() {
                   {d.startedAt && <Row k="Started">{agoLong(d.startedAt, now)}</Row>}
                   {d.finishedAt && <Row k="Stopped">{agoLong(d.finishedAt, now)}</Row>}
                   <Row k="Restarts">
-                    <span className="mono">{d.restartCount}</span>
+                    <span className="num">{d.restartCount}</span>
                     <span className="ledger-aside">policy {d.restartPolicy}</span>
                   </Row>
                   {d.project && (
@@ -324,7 +326,7 @@ function UpdateHistory({ name, jobEnd }: { name: string; jobEnd: string }) {
                 failed
               </span>
             ) : (
-              <span className="uh-took mono">{r.tookMs !== undefined ? took(r.tookMs) : ''}</span>
+              <span className="uh-took num">{r.tookMs !== undefined ? took(r.tookMs) : ''}</span>
             )}
           </li>
         ))}
@@ -355,12 +357,18 @@ function AnswersRow({ name, now }: { name: string; now: number }) {
     <Row k="Answers">
       {ck.ok ? (
         <span>
-          <span className="mono">{ck.ms} ms</span> <span className="ledger-aside">HTTP {ck.status}, {ago(ck.at, now)}</span>
+          <span className="num">{ck.ms} ms</span> <span className="ledger-aside">HTTP {ck.status}, {ago(ck.at, now)}</span>
         </span>
       ) : (
         <span className="crit-text">{ck.error ?? 'No answer'}</span>
       )}
       <span className="ledger-aside mono">{ck.target}</span>
+      {ck.pinned && (
+        <span className="ledger-aside" title="Self-signed, trusted on first use. Checks accept this certificate and no other.">
+          own certificate {ck.pinned}
+        </span>
+      )}
+      <CertChanged name={name} />
       <span className="ledger-spark">
         <Spark data={h[`svc.ms:${name}`]} height={18} format={(v) => `${Math.round(v)} ms`} label={`${name} response time, last 24 hours`} />
       </span>
@@ -419,12 +427,12 @@ function Resources({ name, cpu, mem }: { name: string; cpu?: number; mem?: numbe
     <Section title="Resources" count="last 24 hours">
       <div className="metrics">
         <div className="metric">
-          <span className="metric-num">{cpu == null ? '...' : pct(cpu)}</span>
+          <Roll className="metric-num" value={cpu == null ? '...' : pct(cpu)} />
           <span className="metric-label">{name.includes('@') ? `CPU, share of ${name.split('@').pop()}` : 'CPU, share of the server'}{cpuPeak != null && `. Peak ${pct(cpuPeak)}`}</span>
           <Spark data={cpuSeries} format={pct} label={`${name} CPU, last 24 hours`} />
         </div>
         <div className="metric">
-          <span className="metric-num">{mem == null ? '...' : size(mem)}</span>
+          <Roll className="metric-num" value={mem == null ? '...' : size(mem)} />
           <span className="metric-label">Memory{memPeak != null && `. Peak ${size(memPeak)}`}</span>
           <Spark data={memSeries} format={size} label={`${name} memory, last 24 hours`} />
         </div>

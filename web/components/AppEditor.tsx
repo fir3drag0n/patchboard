@@ -5,6 +5,7 @@
 // give anything an icon, including an uploaded one. Nothing is saved until
 // Save; the result is one layout stored on the server.
 
+import { CertChanged } from './CertTrust.tsx';
 import { useModal } from '../lib/modal.ts';
 import { useMemo, useRef, useState } from 'react';
 import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
@@ -15,7 +16,7 @@ import { AddAppPicker } from './AddAppPicker.tsx';
 import { orderOf } from '../../shared/order.ts';
 import type { Bookmark, Catalog, DiscoveredService, Service } from '../../shared/types.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
-import { Icon } from './ui.tsx';
+import { Icon, Arrow } from './ui.tsx';
 
 export interface EditGroup {
   key: string;
@@ -109,7 +110,12 @@ export function applyAppEdit(draft: Draft, form: { app: Service; group: string; 
     else next.push(app);
     return { ...g, services: next };
   });
-  return { ...draft, groups: gs, stats };
+  // An app made here carries its own icon. An override left under its name
+  // would win over every later choice, so the edit clears it.
+  const icons = { ...draft.icons };
+  delete icons[form.app.name];
+  delete icons[app.name];
+  return { ...draft, groups: gs, icons, stats };
 }
 
 export function draftProblem(d: Draft): string | null {
@@ -287,10 +293,10 @@ export function EditApps({
             </span>
             <span className="arrange-btns">
               <button type="button" className="cell-btn" disabled={gi === 0} onClick={() => setGroups(moved(groups, gi, gi - 1))} aria-label={`Move ${g.name} up`}>
-                ↑
+                <Arrow to="up" />
               </button>
               <button type="button" className="cell-btn" disabled={gi === groups.length - 1} onClick={() => setGroups(moved(groups, gi, gi + 1))} aria-label={`Move ${g.name} down`}>
-                ↓
+                <Arrow to="down" />
               </button>
               <button type="button" className="cell-btn" onClick={() => setPicking(g.name)} aria-label={`Add an app to ${g.name}`} title="Add an app here">
                 +
@@ -734,6 +740,7 @@ export function AppForm({
               A name from <a href="https://dashboardicons.com" target="_blank" rel="noreferrer">dashboard icons</a> or <a href="https://selfh.st/icons/" target="_blank" rel="noreferrer">selfh.st</a> (like <code>jellyfin</code>), any image URL, or your own file.
             </span>
           </div>
+          <CertChanged name={app.name} />
           {!openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} onChange={() => setConnTick((n) => n + 1)} />}
           <LiveNumberFields key={connTick} app={{ ...v, name: v.name || app.name }} d={live} onChange={setLive} />
           <ShowsUpIn app={{ ...v, name: v.name || app.name }} />

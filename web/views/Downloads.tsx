@@ -14,14 +14,17 @@ import type { DownloadClientId, DownloadEntry, DownloadList, DownloadState, Entr
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter } from '../components/ui.tsx';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
-import { agoLong, breakable, eta, size, speed } from '../lib/format.ts';
+import { ago, agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { call, useList } from '../lib/live-list.ts';
+import { usePhone } from '../lib/phone.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 
 const ACTION = { 'X-Patchboard': 'action' };
 const EVERY_MS = 3000;
+/** Rows shown at first, and added by each Show more: a long seeding list stays a page, not a scroll. */
+const PAGE = 30;
 
 type Filter = 'all' | 'active' | 'seeding' | 'paused' | 'done' | 'errored';
 const FILTERS: [Filter, string, DownloadState[]][] = [
@@ -98,6 +101,7 @@ export function Downloads() {
   const { lists, errors, reload } = useLists(clients);
   const [filter, setFilter] = useUrlChoice<Filter>('show', FILTERS.map((f) => f[0]), 'all');
   const [q, setQ] = useState('');
+  const [more, setMore] = useState(PAGE);
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
   const [err, setErr] = useState('');
@@ -179,13 +183,13 @@ export function Downloads() {
         <div className="seg" role="group" aria-label={tr('Show')}>
           {FILTERS.map(([f, label]) =>
             f === 'all' || counts.get(f) || filter === f ? (
-              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              <button key={f} type="button" aria-pressed={filter === f} onClick={() => (setFilter(f), setMore(PAGE))}>
                 {tr(label)} <span className="dlp-count">{counts.get(f)}</span>
               </button>
             ) : null,
           )}
         </div>
-        <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
       </div>
 
       {said && (
@@ -204,11 +208,21 @@ export function Downloads() {
       ) : shown.length === 0 ? (
         <Empty>{needle ? tr('Nothing matches.') : filter === 'all' ? tr('Nothing in any client.') : tr('Nothing here right now.')}</Empty>
       ) : (
-        <ul className="dlp-list">
-          {shown.map((r) => (
-            <EntryRow key={`${r.client.id}:${r.id}`} r={r} many={clients.length > 1} ro={ro} busy={busy === `${r.client.id}:${r.id}`} onAct={(a) => void act(r, a)} />
-          ))}
-        </ul>
+        <>
+          <ul className="dlp-list">
+            {shown.slice(0, more).map((r) => (
+              <EntryRow key={`${r.client.id}:${r.id}`} r={r} many={clients.length > 1} ro={ro} busy={busy === `${r.client.id}:${r.id}`} onAct={(a) => void act(r, a)} />
+            ))}
+          </ul>
+          {shown.length > more && (
+            <div className="dlp-more">
+              <button type="button" className="button button-quiet" onClick={() => setMore((m) => m + PAGE)}>
+                {tr('Show {n} more', { n: Math.min(PAGE, shown.length - more) })}
+              </button>
+              <span className="lib-total">{tr('{shown} of {total}', { shown: more, total: shown.length })}</span>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -216,6 +230,9 @@ export function Downloads() {
 
 function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boolean; busy: boolean; onAct: (a: EntryAction) => void }) {
   const [open, setOpen] = useState(false);
+  // On a phone a torrent's row is its own switch: a tap opens it, a tap on
+  // its name closes it again.
+  const phone = usePhone();
   const unfinished = r.progress < 1 && !r.history;
   const canPause = !r.history && ['downloading', 'stalled', 'queued', 'seeding', 'checking'].includes(r.state);
   const canResume = !r.history && (r.state === 'paused' || (r.state === 'errored' && r.kind === 'torrent'));
@@ -237,13 +254,35 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
     );
   return (
     <li className={`dlp-row is-${r.state}${r.kind === 'torrent' ? ' has-details' : ''}${open ? ' is-open' : ''}`}>
-      <div className="dlp-head">
+      <div className="dlp-head" onClick={phone && r.kind === 'torrent' ? () => setOpen((o) => !o) : undefined}>
         <span className="dlp-name" title={r.name}>
           {breakable(r.name)}
         </span>
+        {r.kind === 'torrent' && (
+          <svg className="dlp-mark" viewBox="0 0 12 12" width="10" height="10" aria-hidden>
+            <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
         <span className={`dlp-how ${r.state === 'errored' ? 'crit-text' : r.state === 'stalled' ? 'warn-text' : ''}`}>{how}</span>
       </div>
       {unfinished && <Meter value={r.progress * 100} level={level} label={tr('{name}, {pct}%', { name: r.name, pct: Math.round(r.progress * 100) })} />}
+      {/* A phone's closed row: one line under the name, how it's doing at one
+          end and what it is at the other. The full figures open with it. */}
+      <div className="dlp-brief">
+        <span className={r.state === 'errored' ? 'crit-text' : r.state === 'stalled' ? 'warn-text' : ''}>
+          {unfinished ? (
+            tr('{done} of {size}', { done: `${Math.floor(r.progress * 100)}%`, size: size(r.size) })
+          ) : (
+            <>
+              {how}
+              {r.ratio !== undefined && torrent && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
+            </>
+          )}
+        </span>
+        <span className="dlp-brief-end">
+          {unfinished ? how : [size(r.size), r.category, many ? r.client.label : '', r.added ? ago(r.added) : ''].filter(Boolean).join(' · ')}
+        </span>
+      </div>
       <div className="dlp-foot">
       <div className="dlp-info">
       <div className="dlp-meta">
@@ -255,9 +294,8 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
             {uploaded !== undefined && <Flow dir="up" label={tr('Uploaded')}>{size(uploaded)}</Flow>}
           </span>
         )}
-        {r.ratio !== undefined && torrent && <Ratio value={r.ratio} judged={!unfinished} />}
+        {r.ratio !== undefined && torrent && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
         {r.category && <span className="dlp-tag">{r.category}</span>}
-        {r.tracker && <span>{r.tracker}</span>}
         {many && <span>{r.client.label}</span>}
         {r.added && <span>{r.history ? tr('finished {when}', { when: agoLong(r.added) }) : tr('added {when}', { when: agoLong(r.added) })}</span>}
       </div>
@@ -273,12 +311,12 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
           {!ro && (
           <>
           {canResume && (
-            <button type="button" className="button button-quiet" disabled={busy} onClick={() => onAct('resume')}>
+            <button type="button" className="text-button" disabled={busy} onClick={() => onAct('resume')}>
               {tr('Resume')}
             </button>
           )}
           {canPause && !canResume && (
-            <button type="button" className="button button-quiet" disabled={busy} onClick={() => onAct('pause')}>
+            <button type="button" className="text-button" disabled={busy} onClick={() => onAct('pause')}>
               {tr('Pause')}
             </button>
           )}
@@ -295,9 +333,6 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
               <HoldButton className="text-button" label={tr('Remove {name}', { name: r.name })} hint={tr('Hold to remove. The files stay.')} onConfirm={() => onAct('remove')}>
                 {tr('Remove')}
               </HoldButton>
-              <HoldButton className="text-button" danger label={tr('Remove {name} and delete its files', { name: r.name })} hint={tr('Hold to remove it and delete its files.')} onConfirm={() => onAct('delete')}>
-                {tr('Remove and delete files')}
-              </HoldButton>
             </>
           )}
           </>
@@ -305,7 +340,7 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
         </div>
       )}
       </div>
-      {open && <TorrentPanel r={r} ro={ro} />}
+      {open && <TorrentPanel r={r} ro={ro} onDelete={() => onAct('delete')} />}
     </li>
   );
 }
@@ -323,19 +358,6 @@ function Flow({ dir, label, children }: { dir: 'down' | 'up'; label: string; chi
   );
 }
 
-/**
- * Uploaded over downloaded. 1.00 gives back what it took: green from there,
- * amber on the way, red well short. Still downloading, it isn't judged yet.
- */
-function Ratio({ value, judged }: { value: number; judged: boolean }) {
-  const level = !judged ? '' : value >= 1 ? 'is-ok' : value >= 0.5 ? 'is-warn' : 'is-crit';
-  return (
-    <span className={`dlp-ratio ${level}`}>
-      {tr('ratio {n}', { n: value.toFixed(2) })}
-    </span>
-  );
-}
-
 const PRIORITY: [FilePriority, string][] = [
   ['skip', msg('Skip')],
   ['normal', msg('Normal')],
@@ -344,7 +366,7 @@ const PRIORITY: [FilePriority, string][] = [
 const MB = 1_000_000;
 
 /** One torrent opened up: category, its own speed limits, and each file with its priority. */
-function TorrentPanel({ r, ro }: { r: Row; ro: boolean }) {
+function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () => void }) {
   const base = `/api/downloads/${r.client.id}/entries/${encodeURIComponent(r.id)}`;
   const { data, err, reload } = useList<TorrentDetail>(`${base}/detail`);
   const [busy, setBusy] = useState(false);
@@ -380,6 +402,11 @@ function TorrentPanel({ r, ro }: { r: Row; ro: boolean }) {
   const changed = bytes(down) !== data.limits.down || bytes(up) !== data.limits.up;
   return (
     <div className="dlp-panel">
+      {r.tracker && (
+        <p className="dlp-panel-facts">
+          <span>{tr('Tracker')}</span> {r.tracker}
+        </p>
+      )}
       <div className="dlp-settings">
         {data.categories && (
           <label className="dlp-setting">
@@ -466,6 +493,13 @@ function TorrentPanel({ r, ro }: { r: Row; ro: boolean }) {
           </li>
         ))}
       </ul>
+      {!ro && !r.history && (
+        <div className="dlp-panel-end">
+          <HoldButton className="text-button" danger label={tr('Remove {name} and delete its files', { name: r.name })} hint={tr('Hold to remove it and delete its files.')} onConfirm={onDelete}>
+            {tr('Remove and delete files')}
+          </HoldButton>
+        </div>
+      )}
     </div>
   );
 }
@@ -501,6 +535,8 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
   const pick = (what: string) => clients.filter((c) => fits(c, what));
   const target = (what: string) => pick(what).find((c) => c.id === to) ?? pick(what)[0];
   const options = pick(link.trim());
@@ -528,6 +564,13 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
   }
 
   const linkName = (u: string) => decodeURIComponent((/[?&]dn=([^&]+)/.exec(u)?.[1] ?? '').replace(/\+/g, ' ')) || u.split('/').pop() || u;
+  // A phone keeps the form behind one button, so the list starts a row higher.
+  if (phone && !open && !link && !err && !busy)
+    return (
+      <button type="button" className="button button-quiet dlp-add-open" aria-expanded={false} onClick={() => setOpen(true)}>
+        {tr('Add a download')}
+      </button>
+    );
   return (
     <form
       className="dlp-add"
@@ -537,7 +580,7 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
         if (u) void send(target(u), { url: u }, linkName(u));
       }}
     >
-      <input className="field" value={link} onChange={(e) => setLink(e.target.value)} placeholder={tr('Magnet link or web address')} aria-label={tr('Magnet link or web address')} autoComplete="off" spellCheck={false} />
+      <input className="field" autoFocus={phone && open} value={link} onChange={(e) => setLink(e.target.value)} placeholder={tr('Magnet link or web address')} aria-label={tr('Magnet link or web address')} autoComplete="off" spellCheck={false} />
       {options.length > 1 && (
         <select className="field" aria-label={tr('Send to')} value={target(link.trim())?.id ?? ''} onChange={(e) => setTo(e.target.value as DownloadClientId)}>
           {options.map((c) => (

@@ -343,7 +343,7 @@ size and monitoring. Filter, toggle monitoring, search missing.
 
 - **Watching:** each stream's viewer, device, direct play or transcode, and
   time left. Hold Stop to end one; the viewer sees a note.
-- **Libraries:** size, last scan, Scan. Open one for episodes or tracks,
+- **On the servers:** each library's size, last scan, Scan. Open one for episodes or tracks,
   folders, and recent arrivals, one poster per show.
 - Plex works alone with address and token, or via Tautulli.
 - A stream's title opens Home's card, with Stop and, on a phone, Open in
@@ -390,6 +390,9 @@ start from a layout.
 
 - Drop above or below a neighbor; the layout updates as you drag. Hover or
   focus a card for controls, or set its Column.
+- A phone keeps its own order. Hold a card there to arrange: the order you
+  save is the phone's, and wider screens keep theirs. Match the wide
+  layout, under More, drops it.
 - Cards keep full previews and fitted counts. The floating arrange bar
   holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
   Reset sit under More.

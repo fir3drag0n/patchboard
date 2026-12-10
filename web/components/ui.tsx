@@ -23,13 +23,14 @@ export function Section(props: {
   // Inside a Home widget, the widget's own name (if someone renamed it) wins.
   const widget = useContext(WidgetCtx);
   const title = widget?.title || t(props.title);
-  const { live, failed } = useStore();
+  const { live, dropped, failed } = useStore();
   // On the board every widget wears a light: its integration's health, or,
   // for one built from several, whether Patchboard itself is live.
   const led: { state: LedState; label: string } | null = source
     ? { state: source.ok ? 'ok' : source.updatedAt ? 'warn' : 'crit', label: INTEGRATIONS.find((i) => i.id === source.id)?.name ?? source.label }
     : widget
-      ? { state: live ? 'ok' : failed ? 'crit' : 'warn', label: 'Patchboard' }
+      ? // Not opened yet is not trouble: the page's first second would flash a light on every card.
+        { state: live ? 'ok' : failed ? 'crit' : dropped ? 'warn' : 'ok', label: 'Patchboard' }
       : null;
   return (
     <section className={`section ${className ?? ''}`} id={id}>
@@ -229,5 +230,15 @@ export function Brief({ text, className = 'settings-note' }: { text: string; cla
         </>
       )}
     </p>
+  );
+}
+
+/** The arrow on a button that moves something one place: drawn, so it is the same weight and sits in the middle on every device's font. */
+export function Arrow({ to }: { to: 'up' | 'down' | 'left' | 'right' }) {
+  const turn = { up: 0, right: 90, down: 180, left: 270 }[to];
+  return (
+    <svg className="arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: `rotate(${turn}deg)` }}>
+      <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+    </svg>
   );
 }

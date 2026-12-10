@@ -6,6 +6,7 @@ import { HELP } from '../lib/docs.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { CATEGORIES, INTEGRATIONS, type Integration } from '../../shared/integrations.ts';
 import { useEffect, useRef, useState } from 'react';
+import { usePhone } from '../lib/phone.ts';
 import { Link, useLocation } from 'react-router-dom';
 import { ConnectOne, runningHere } from '../components/ConnectOne.tsx';
 import { PAGE_NAMES } from '../components/AppSheet.tsx';
@@ -19,6 +20,7 @@ import { IntegrationForm } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { BrandName } from '../components/BrandName.tsx';
+import { PhoneTabs } from '../components/PhoneTabs.tsx';
 import { AppIconSection } from '../components/AppIcon.tsx';
 import { ApiKeys } from '../components/ApiKeys.tsx';
 import { HeaderSettings } from '../components/HeaderSettings.tsx';
@@ -127,11 +129,16 @@ export function Settings() {
       <div className="settings-grid">
       {tab === 'look' && (
       <>
-      <BrandName />
+      <BrandName>
+        <label className="check brand-show">
+          <input type="checkbox" checked={a.showName} onChange={(e) => setAppearance({ showName: e.target.checked })} />
+          <span>{tr('Show the name in the top bar on this browser')}</span>
+        </label>
+      </BrandName>
 
       {/* The kind of screen comes first: e-ink sets aside the theme, mode and
           accent under it, and nothing above the choice moves when it does. */}
-      <Section title="Theme" count={a.eink ? undefined : tr('{n} themes', { n: THEMES.length + 1 })} className="span-all">
+      <Section title="Theme" className="span-all">
         <div className="look-screen">
           <span id="look-screen">{tr('Screen')}</span>
           <div className="seg" role="group" aria-labelledby="look-screen">
@@ -190,7 +197,6 @@ export function Settings() {
                     <span aria-hidden>+</span>
                   </label>
                 </div>
-                <p className="settings-note">{tr('For links, the current page, focus and charts.')}</p>
               </div>
             </div>
           </>
@@ -200,11 +206,17 @@ export function Settings() {
       <AppIconSection />
 
       <Section title="Type">
-        <div className="choice-row">
-          {seg('font', [
-            ['theme', msg("Theme's own")],
-            ...(Object.entries(FONTS) as [FontSet, (typeof FONTS)[FontSet]][]).map(([k, f]) => [k, f.label] as [Appearance['font'], string]),
-          ])}
+        {/* Each tile is set in the face it picks, the way a theme's card wears its colors. */}
+        <div className="font-tiles" role="group" aria-label={tr(groupLabels.font ?? '')}>
+          {(['theme', ...Object.keys(FONTS)] as Appearance['font'][]).map((k) => {
+            const f = FONTS[k === 'theme' ? (THEMES.find((x) => x.id === a.theme)?.fonts ?? 'geist') : k];
+            return (
+              <button key={k} type="button" className="font-tile" aria-pressed={a.font === k} onClick={() => setAppearance({ font: k })}>
+                <b style={{ fontFamily: f.display, fontWeight: f.weight }} aria-hidden>Aa</b>
+                <span>{k === 'theme' ? tr("Theme's own") : tr(FONTS[k].label)}</span>
+              </button>
+            );
+          })}
         </div>
       </Section>
 
@@ -217,6 +229,8 @@ export function Settings() {
           ])}
         </div>
       </Section>
+
+      <PhoneTabs />
 
       <Section title="Language and region">
         <div className="region-picks">
@@ -478,7 +492,7 @@ function ThemeCard({ id, name, note, active }: { id: string; name: string; note:
   const light = a.scheme === 'light' || (a.scheme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
   const t = tokensFor({ ...a, theme: id, accent: 'default' }, id !== 'custom' && light ? 'light' : 'dark');
   return (
-    <button type="button" className="theme-card" aria-pressed={active} onClick={() => setAppearance({ theme: id })}>
+    <button type="button" className="theme-card" aria-pressed={active} title={tr(note)} onClick={() => setAppearance({ theme: id })}>
       {/* A miniature of the theme: a title bar, two tiles, a health strip. */}
       <span className="theme-mini" style={{ background: t.bg, borderColor: t.line }} aria-hidden>
         <i style={{ background: t.head, width: '38%' }} />
@@ -497,7 +511,6 @@ function ThemeCard({ id, name, note, active }: { id: string; name: string; note:
         </span>
       </span>
       <strong>{name}</strong>
-      <span>{tr(note)}</span>
     </button>
   );
 }
@@ -819,6 +832,7 @@ const ACTION_TEXT: Record<string, string> = {
   'auth.hosts': msg('changed the addresses Patchboard answers on'),
   'auth.off': msg('turned sign-in off'),
   'board.add': msg('added a board'),
+  'board.delete': msg('deleted a board'),
   'brand.save': msg('renamed the dashboard'),
   'setup.save': msg('saved the settings for'),
   'setup.find-key': msg('connected with the key from its settings'),
@@ -870,7 +884,7 @@ function Activity() {
         <ul className="audit">
           {rows.slice(0, 60).map((r) => (
             <li key={r.id}>
-              <span className="mono audit-who">{r.who}</span>
+              <span className={`mono audit-who${r.who === 'local' ? ' is-local' : ''}`}>{r.who}</span>
               <span>
                 {ACTION_TEXT[r.action] ? tr(ACTION_TEXT[r.action]) : r.action.replace(/[._]/g, ' ')}
                 {auditSubject(r) && !['board.save', 'board.reset', 'apps.order', 'apps.order.reset', 'icon.upload', 'pages.save', 'brand.save', 'trakt.connect', 'trakt.disconnect', 'setup.import', 'setup.thresholds'].includes(r.action) && (
@@ -995,6 +1009,9 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
   const [moveErr, setMoveErr] = useState('');
   const [find, setFind] = useState('');
   const [show, setShow] = useState<'here' | 'all' | 'on' | 'off'>('all');
+  // A phone lists what is on; the rest of each group waits behind one line.
+  const phone = usePhone();
+  const [more, setMore] = useState<ReadonlySet<string>>(new Set());
   /** Running here and not connected: shown first, once, when there are any. */
   const ledWithHere = useRef(false);
   // A link from elsewhere (an empty page, a storage note) opens one integration.
@@ -1062,14 +1079,17 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         <span className="integration-end">
           <span className={`integration-status tone-${st.tone}`}>
             {/* Off says nothing Set up doesn't. */}
-            {st.on || st.why || !su ? st.text : ''}
+            {st.on || st.why || !su ? (phone && st.tone === 'ok' && open !== i.id ? tr('On') : st.text) : ''}
             {su?.fromUi && <small>{' '}{tr('Set up here')}</small>}
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (
-            <button type="button" className="text-button" aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
+            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
               {/* The form below has Cancel; this stays its name and only shows it's open. */}
-              {st.on ? tr('Edit') : tr('Set up')}
+              {st.on ? <span className="integration-word">{tr('Edit')}</span> : tr('Set up')}
+              <svg className="integration-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
           ) : (
             st.on && <span className="integration-slot" aria-hidden />
@@ -1197,7 +1217,36 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
                       {tr(cat)} <span className="int-cat-count">{tr('{n} on', { n: list.filter((r) => r.st.on).length })}</span>
                     </h3>
                   </li>,
-                  ...list.map(row),
+                  ...(() => {
+                    // On a phone with nothing filtered, a group shows what is on and folds the rest away.
+                    if (!(phone && which === 'services' && show === 'all' && !q)) return list.map(row);
+                    const kept = list.filter((r) => r.st.on || open === r.i.id);
+                    const rest = list.filter((r) => !(r.st.on || open === r.i.id));
+                    if (!rest.length) return kept.map(row);
+                    const opened = more.has(cat);
+                    return [
+                      ...kept.map(row),
+                      <li key={`more-${cat}`} className="int-more">
+                        <button
+                          type="button"
+                          aria-expanded={opened}
+                          onClick={() =>
+                            setMore((m) => {
+                              const next = new Set(m);
+                              if (!next.delete(cat)) next.add(cat);
+                              return next;
+                            })
+                          }
+                        >
+                          <svg className="int-more-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                            <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          <span>{tr('{n} more to add: {names}', { n: rest.length, names: rest.map((r) => r.i.name).join(', ') })}</span>
+                        </button>
+                      </li>,
+                      ...(opened ? rest.map(row) : []),
+                    ];
+                  })(),
                 ])}
               </ul>
             ))}
@@ -1370,7 +1419,8 @@ function Digest() {
 }
 
 function Alerts() {
-  const readOnly = !!useStore().snap?.readOnly;
+  const { snap } = useStore();
+  const readOnly = !!snap?.readOnly;
   const { temp: unit } = useAppearance();
   const [state, setState] = useState<ThresholdState[] | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -1406,7 +1456,6 @@ function Alerts() {
   // Drive temperatures are stored in °C; show the °F equivalent beside them.
   const asF = (c: string) => (c && Number.isFinite(Number(c)) ? `${Math.round(Number(c) * 1.8 + 32)}°F` : '');
   // Thresholds for things this server has: no tire pressures without a car.
-  const { snap } = useStore();
   const has = (ids: string[]) => ids.some((id) => !!snap?.sources[id as keyof NonNullable<typeof snap>['sources']]);
   const shown = (g: string) => (g === 'Car' ? has(['tessie']) : g === 'Drives' ? has(['truenas', 'scrutiny', 'unraid', 'synology', 'qnap']) : true);
   const groups = [...new Set(THRESHOLDS.map((t) => t.group))].filter(shown);

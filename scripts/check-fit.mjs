@@ -130,6 +130,25 @@ function inspect({ scope, touch }) {
     if (el.scrollWidth > el.clientWidth + 2) bad.push(`${name(el)} cuts its text off`);
   }
 
+  // Icons cut in half by the edge of a box that clips or scrolls sideways.
+  // (A picture row that swipes, like posters, is meant to run past its edge; an icon isn't.)
+  for (const el of root.querySelectorAll('img, svg, .jack-socket')) {
+    if (!shown(el)) continue;
+    const b = el.getBoundingClientRect();
+    if (b.width < 8 || b.height < 8 || b.width > 72 || b.height > 72) continue;
+    if (el.closest('.sr-only, .visually-hidden, [aria-hidden=true][inert]')) continue;
+    for (let box = el.parentElement; box && box !== document.documentElement; box = box.parentElement) {
+      if (!/hidden|clip|auto|scroll/.test(getComputedStyle(box).overflowX)) continue;
+      const r = box.getBoundingClientRect();
+      const cut = Math.max(r.left - b.left, b.right - r.right);
+      // Wholly outside is scrolled away, not cut; a pixel or two is a rounded corner.
+      if (cut > 3 && cut < b.width - 1 && b.bottom > r.top && b.top < r.bottom) {
+        bad.push(`${name(el)} is cut off by the edge of ${name(box)} (${Math.round(cut)}px hidden)`);
+        break;
+      }
+    }
+  }
+
   // An opened panel stays on screen.
   if (scope) {
     const r = root.getBoundingClientRect();
@@ -234,6 +253,10 @@ try {
       page.on('request', (r) => { if (!['eventsource', 'websocket'].includes(r.resourceType())) inflight.add(r); });
       page.on('requestfinished', (r) => inflight.delete(r));
       page.on('requestfailed', (r) => inflight.delete(r));
+      // Then two frames, so what is measured is what was drawn. A board card
+      // that just grew takes its new rows as the frame is drawn; measured
+      // before that, it lies over the card below it, which nobody ever sees.
+      const drawn = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
       const settle = async (cap) => {
         const end = Date.now() + cap;
         while (Date.now() < end) {
@@ -244,8 +267,9 @@ try {
             o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
             setTimeout(() => { o.disconnect(); done(!changed); }, 100);
           })).catch(() => false);
-          if (still && !inflight.size) return;
+          if (still && !inflight.size) return drawn();
         }
+        await drawn();
       };
       page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]));
       const isTouch = !!size.hasTouch;

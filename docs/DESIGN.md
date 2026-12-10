@@ -46,7 +46,10 @@ one click.
   nowhere doesn't belong on screen.
 - **Compact header.** Status, server graphs, and time above weather form
   three matching cards with aligned edges. Time and weather share one
-  centered card; weather has no box of its own. Quiet status stays on one
+  card, set like a phone's lock screen: the time and the temperature on one
+  line at its two edges in the same face, the date and the sky under them,
+  then today's low to high with a dot for now (the Weather page's bar). The
+  whole card opens Weather; weather has no box of its own. Quiet status stays on one
   desktop line. Full graphs are the default, with on/off controls in
   Settings, Home and from Edit header beside Arrange board, which opens
   them over the board with the header left in view. Sizes and
@@ -68,6 +71,24 @@ one click.
   each service to its heading and one line of titles, so the other lists
   keep their rows. When nothing makes it fit, Fit gives every list its full
   length back: a page that scrolls anyway shouldn't also be cut short.
+- **Wall boards own the screen.** On a wall board the navigation and the
+  board's foot wait out of sight until a mouse move, a tap or a key (a
+  household device drops them entirely). A fitted wall board ends at the
+  bottom of the screen: the lowest card in each column grows to the line
+  Fit trims to, cameras regrid to the largest pictures that room allows,
+  and a card that shows one thing centers it. A TV-sized screen draws the
+  board larger, stepping back toward normal size if it would no longer fit.
+- **A phone is its own device.** It gets the patterns a phone app would use,
+  not a narrow desktop. Tabs are icon over label, with a pill behind the
+  current one. A page's title moves into the top bar once its heading
+  scrolls under it. A page with several kinds of content (Server) splits
+  them into segments under the bar, and the choice lives in the URL.
+  Anything you browse rather than read top to bottom (Reading's topics,
+  themes, Also connected, Links) becomes a shelf you swipe, with
+  the edge of the next item showing. Lists on Home stop at five rows, each
+  with its own link to the rest, and long pages (Blocking, Downloads) show
+  30 at a time. A number's unit is smaller and quieter than the figure, so
+  "14.5 GB" reads as fourteen and a half first.
 - **Use the width.** The board has the columns you choose; each widget lays
   itself out for the width it gets (container queries), so nothing clips.
 - **The UI sits on top of files.** Apps, groups, icons, live numbers, the
@@ -79,8 +100,9 @@ one click.
   floating controls and a bottom arrange bar: everyday moves in one row,
   the rest under More with Reset apart from Save. Hidden header widgets
   stay out of the grid. Dragging assigns a starting column and relative
-  vertical position, so neighboring columns stay put; narrower screens
-  clamp the column. Dotted editing outlines surround card content and leave the gutters clear.
+  vertical position, so neighboring columns stay put. A screen with fewer
+  columns than the board lets cards flow, in order, into the shortest
+  column; Arrange still shows each pinned. Dotted editing outlines surround card content and leave the gutters clear.
 - **Surfaces and corners.** Cards sit one tonal step above the page with a
   hairline edge and, in dark themes, a faint top light; only floating
   layers (sheets, Jump to, previews) cast a shadow. Corners step down as
@@ -103,6 +125,24 @@ one click.
 - **Arriving at a section.** A link to part of a page scrolls there and
   marks the section's heading and rule in the accent, with no glow or
   fade, until you scroll, click or type.
+- **One typeface for people, monospace for machines.** Mono is for what a
+  machine named: a container, an image, a host, a path, a log line, a key to
+  press. Everything a person reads (times, counts, labels, episodes,
+  figures) is in the text face, with tabular figures so columns of numbers
+  still line up. Figures are medium weight; their units are smaller and
+  quieter. The wall Monitor page is the one exception: a terminal on
+  purpose, all mono.
+- **A wall card grows into its room.** A card that shows one thing and was
+  stretched to the bottom of the screen sizes its content by the room's
+  height (container units), rather than floating it small in the middle.
+- **No stripes.** Nothing is marked with a colored bar along a card's edge.
+  Today on the calendar is its date in a filled circle; trouble is a tinted
+  outline and its status line.
+- **Row actions rest quiet.** An action repeated on every row of a list
+  (Details, Remove, Decline, Stop, Edit) is quiet ink until pointed at,
+  focused, open or held, then takes its accent or its red. One action
+  outside a list, and Set up on a connection that isn't, keep their color.
+  Down a list, the only color at rest is trouble.
 - **Words:** plain, short, active. No em dashes. Name the thing.
 
 ## Architecture
@@ -172,6 +212,13 @@ checks each pair. No text goes below 11px: labels and `<small>`
 shrink with their line down to that floor. The inline script in
 `web/index.html` paints the saved theme before the page loads; keep it in
 step with `appearance.ts`.
+
+E-ink is a design of its own, not a filter over the others. It is a printed
+page: serif headings and figures with small labels in the text face,
+hairline rules where the other looks have cards, and fine line drawings
+(line weather icons, a thin chart line over a light fill, outlined meters
+filled with ink). Nothing is pixelated or dithered, and nothing moves.
+A new widget or page is designed for e-ink as well as for the screen.
 
 ## The status light
 

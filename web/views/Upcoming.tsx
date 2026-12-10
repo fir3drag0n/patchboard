@@ -116,7 +116,7 @@ function WeekGrid({ items, now }: { items: ReleaseItem[]; now: number }) {
     byDate.set(k, [...(byDate.get(k) ?? []), it]);
   }
   return (
-    <div className="cal-grid" aria-label="Calendar">
+    <div className="cal-grid" aria-label="Calendar" style={{ '--weeks': days.length / 7 } as React.CSSProperties}>
       {days.slice(0, 7).map((d) => (
         <span key={`h${d.getDay()}`} className="cal-head" aria-hidden>
           {d.toLocaleDateString(locale(), { weekday: 'short' })}
@@ -134,7 +134,7 @@ function WeekGrid({ items, now }: { items: ReleaseItem[]; now: number }) {
             <h2 className="agenda-day-head">
               {/* Heard as the full date; seen as the short one. */}
               <span className="sr-only">{d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}{off === 0 ? ', today' : ''}</span>
-              <span aria-hidden>{off === 0 ? 'Today' : d.getDate() === 1 || d.getTime() === days[0].getTime() ? d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : d.getDate()}</span>
+              <span aria-hidden className={off === 0 ? 'cal-today' : undefined}>{off === 0 ? d.getDate() : d.getDate() === 1 || d.getTime() === days[0].getTime() ? d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : d.getDate()}</span>
               {list.length > 1 && (
                 <>
                   <small aria-hidden>{list.length}</small>
@@ -165,9 +165,13 @@ function DayList({ list }: { list: ReturnType<typeof groupDrops> }) {
     const cell = ul?.closest<HTMLElement>('.cal-day');
     if (!ul || !cell) return;
     const measure = () => {
+      // Measured in layout pixels: the density setting zooms the page, and a max-height
+      // set from zoomed measurements let a sliver of the next release show (Large) or cut
+      // the last one short (Compact).
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
       const top = ul.getBoundingClientRect().top;
-      const room = cell.getBoundingClientRect().bottom - top - 6;
-      const bottoms = [...ul.children].map((li) => li.getBoundingClientRect().bottom - top);
+      const room = (cell.getBoundingClientRect().bottom - top) / zoom - 6;
+      const bottoms = [...ul.children].map((li) => (li.getBoundingClientRect().bottom - top) / zoom);
       if (bottoms.every((b) => b <= room)) return setFit({ shown: bottoms.length, cut: room, room });
       // Leave a line for "N more", and always show at least one.
       const withMore = room - 26;
