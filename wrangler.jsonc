@@ -3,7 +3,7 @@
 {
   "name": "patchboard",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "site/dist" },
+  "assets": { "directory": "site/dist", "not_found_handling": "404-page" },
   "routes": [
     { "pattern": "patchboard.run", "custom_domain": true },
     { "pattern": "www.patchboard.run", "custom_domain": true }
