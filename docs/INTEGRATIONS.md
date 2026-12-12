@@ -39,7 +39,7 @@ never rewrite your files.
    carry credentials.
 4. **A catalog file**, `config/services.yaml`, for the whole list in one
    place. Settings, Connections, App catalog downloads your current apps as one.
-   Coming from Homepage? Settings, Connections, Import from Homepage takes
+   If you come from Homepage, Settings, Connections, Import from Homepage takes
    its `services.yaml` and `bookmarks.yaml` and saves the apps in Patchboard,
    leaving the credentials out.
 
@@ -77,8 +77,8 @@ Set one up in **Settings, Connections, All connections**, or in **Apps**:
 open the app (or **Add an app** and pick it). Press **Connect**, fill in the
 address and key, **Test connection**, then **Save**. Notifications (Discord,
 email, ntfy and the rest) are under **Settings, Alerts, Where alerts go**. Patchboard connects at
-once, with no restart. Keys you type there are encrypted on the server and
-never shown again.
+once, with no restart. Patchboard encrypts the keys you type there and never
+shows them again.
 
 Each variable in the table below also works in the compose file's
 `environment:`. It wins over Settings and shows there as locked; recreate the

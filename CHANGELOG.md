@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Arrange in six more languages.** The arrange bar, More, each card's
+  controls and New board now follow the language set in Settings, Look.
+  The layouts under Start over still show their English names.
+
 ## 1.31.0 (2026-12-12)
 
 - **Arranging is easier to take back.** Removing a card while arranging

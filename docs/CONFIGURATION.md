@@ -25,15 +25,15 @@ You configure almost everything in the UI:
 
 ## Moving off files
 
-Started with a `.env` of keys and a `services.yaml`? Patchboard takes both
-over, so the UI is the one place you change things.
+If you started with a `.env` of keys and a `services.yaml`, Patchboard
+takes both over, so the UI is the one place you change things.
 
-1. **Settings, Connections, All connections: Save them in Patchboard.** Each
-   key is copied into the encrypted store and reads "Saved here too". The
-   `.env` still wins for now.
+1. **Settings, Connections, All connections: Save them in Patchboard.** Patchboard
+   copies each key into the encrypted store and marks it "Saved here too".
+   The `.env` still wins for now.
 2. **Settings, Connections, App catalog: Copy into Patchboard.** Every app,
-   with its group, order, icon and flags; links join the Links row. The file
-   is never edited.
+   with its group, order, icon and flags; links join the Links row. Patchboard
+   never edits the file.
 3. **Turn on a password** (Settings, Connections, Sign-in and keys) if you
    had `AUTH=password`.
 4. **Remove what was copied:** the `.env` (all but `TZ`), `services.yaml`,
@@ -169,7 +169,7 @@ dash.example.com {
 }
 ```
 
-`flush_interval -1` keeps live updates from being buffered. Add
+`flush_interval -1` stops Caddy from buffering live updates. Add
 `dash.example.com` in Settings, Connections, Sign-in and keys, or set
 `ALLOWED_HOSTS`, so Patchboard answers to the name.
 

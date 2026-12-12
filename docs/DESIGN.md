@@ -216,7 +216,7 @@ shrink with their line down to that floor. The inline script in
 `web/index.html` paints the saved theme before the page loads; keep it in
 step with `appearance.ts`.
 
-E-ink is a design of its own, not a filter over the others. It is a printed
+E-ink has its own design, drawn from scratch. It looks like a printed
 page: serif headings and figures with small labels in the text face,
 hairline rules where the other looks have cards, and fine line drawings
 (line weather icons, a thin chart line over a light fill, outlined meters
@@ -228,11 +228,11 @@ A new widget or page is designed for e-ink as well as for the screen.
 Patchboard's one status mark is a light in a patch-panel socket, the same
 socket the patch-bay launcher plugs apps into. A quiet glow means live,
 amber means stale, red means down and glows, and a dark socket means idle.
-A light shows only when it has something to say. A board widget wears one
-before its name while its integration is stale or down, or, for a widget
+A light shows only while something is stale, down or disconnected. A board
+widget shows one before its name while its integration is stale or down, or, for a widget
 built from several, while Patchboard itself has lost its connection, so a
 dropped connection marks the whole board at once. A healthy widget, a
-playing stream and an ordinary change wear none. Changes, Logs, a
+playing stream and an ordinary change show none. Changes, Logs, a
 container's state line and every alert (Needs attention, weather, TrueNAS)
 use the same light at list size, in place of a colored stripe. An
 app's light follows the alerts that name it, so Home, Apps and Needs

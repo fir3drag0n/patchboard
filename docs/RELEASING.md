@@ -15,8 +15,8 @@ image of its own.
 
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
 back a recent build. A weekly workflow, Prune images, keeps the newest ten
-of each and deletes older ones; releases, `edge`, `dev` and `latest` are
-never pruned.
+of each and deletes older ones. It never prunes releases, `edge`, `dev` or
+`latest`.
 
 ## Which tag to pull
 

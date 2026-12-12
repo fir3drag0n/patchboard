@@ -42,7 +42,7 @@ status tiles.
 
 ## Capabilities and Constraints
 
-- Everything is set up in the app. No YAML is required; `services.yaml`,
+- The owner sets everything up in the app. It needs no YAML; `services.yaml`,
   Docker labels and environment variables keep working for those who want
   them.
 - It acts as well as shows: updates containers with rollback, approves

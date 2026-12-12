@@ -37,7 +37,9 @@ runs at [demo.patchboard.run](https://demo.patchboard.run).
 - **Careful with the Docker socket.** Keys are encrypted at
   rest, every change is in an audit log, there's a read-only mode and a
   socket-proxy profile, and [SECURITY.md](SECURITY.md) lists what it
-  can touch. In English and six other languages, keyboard and screen-reader tested.
+  can touch.
+- **Seven languages.** English, German, Spanish, French, Italian, Dutch
+  and Brazilian Portuguese. Tested with a keyboard and a screen reader.
 
 ## Try the demo
 

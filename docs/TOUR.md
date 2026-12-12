@@ -26,7 +26,7 @@ Below, widgets fill the columns you choose.
   it.
 - **Playback details:** hover, focus or tap a Right now row for artwork
   (never a live frame) and time played and left, when reported. Navidrome
-  shows no progress it lacks. Open the app from it; Escape, Close or a tap
+  reports no progress, so its row shows none. Open the app from it; Escape, Close or a tap
   outside closes it.
 
 ![Home with the compact header](screenshots/home.webp)
@@ -47,10 +47,10 @@ Patchboard"), and the tab icon gets a dot.
   status line then links to Home's list.
 
 **Ignore** sits beside a container you stopped on purpose, and on its page.
-An offline UniFi device has one too: it stays quiet until it is online again,
-and a line under the list names what you ignored, with **Report again**.
-It stays out of Needs attention until it runs again, so a later crash
-shows.
+The container stays out of Needs attention until it runs again, so a later
+crash shows. An offline UniFi device has Ignore too: it stays quiet until it
+is online again. A line under the list names what you ignored, with
+**Report again**.
 
 ## Pages
 

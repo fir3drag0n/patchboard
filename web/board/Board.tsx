@@ -762,7 +762,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               upward from the bottom, so nothing under your finger moves. */}
           {draft.fit && short > 4 && (
             <p className="drawer-note board-short">
-              {short < 120 ? 'A little too tall to fit, even with lists at their shortest,' : 'Too tall to fit, even with lists at their shortest,'} {draft.wall ? 'so the lowest cards run below the screen.' : 'so lists stay full length and the page scrolls.'} {tiles ? 'Apps as icons, or moving a widget to another board, would make room.' : 'Moving a widget to another board would make room.'}
+              {short < 120 ? t('A little too tall to fit, even with lists at their shortest,') : t('Too tall to fit, even with lists at their shortest,')} {draft.wall ? t('so the lowest cards run below the screen.') : t('so lists stay full length and the page scrolls.')} {tiles ? t('Apps as icons, or moving a widget to another board, would make room.') : t('Moving a widget to another board would make room.')}
             </p>
           )}
           <div className="board-bar-row">
@@ -773,46 +773,46 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               ref={(el) => {
                 if (el && !quick && document.activeElement?.closest('.board-foot')) el.focus({ preventScroll: true });
               }}
-              aria-label="Board name"
+              aria-label={t('Board name')}
               maxLength={32}
-              value={draft.name ?? (home ? 'Home' : '')}
-              placeholder="Name this board"
+              value={draft.name ?? (home ? t('Home') : '')}
+              placeholder={t('Name this board')}
               onChange={(e) => setDraft((d) => (d ? { ...d, name: e.target.value } : d))}
             />
-            <span className="board-bar-hint">Drag into a column, then above or below another card. Hover or focus for controls.</span>
+            <span className="board-bar-hint">{t('Drag into a column, then above or below another card. Hover or focus for controls.')}</span>
             {error && <span className="crit-text" role="alert">{error}</span>}
             {notice && !error && <span className="drawer-note">{notice}</span>}
             {undo && !draft.widgets.some((x) => x.id === undo.w.id) && (
               <span className="drawer-note board-undo">
-                {undo.w.config?.title || WIDGET_INFO[undo.w.type].name} removed.{' '}
+                {t('{name} removed.', { name: undo.w.config?.title || t(WIDGET_INFO[undo.w.type].name) })}{' '}
                 <button
                   type="button"
                   className="text-button"
                   onClick={() => {
                     update((ws) => [...ws.slice(0, undo.at), undo.w, ...ws.slice(undo.at)]);
-                    setSaid(`${undo.w.config?.title || WIDGET_INFO[undo.w.type].name} is back.`);
+                    setSaid(t('{name} is back.', { name: undo.w.config?.title || t(WIDGET_INFO[undo.w.type].name) }));
                     setUndo(null);
                   }}
                 >
-                  Undo
+                  {t('Undo')}
                 </button>
               </span>
             )}
             {/* The everyday moves stay in this row; columns, fit, layouts and reset wait under More. */}
             <button type="button" className="button button-quiet board-add" onClick={() => setAdding(true)}>
-              Add widget
+              {t('Add widget')}
             </button>
             <button type="button" className="text-button board-tools-toggle" aria-expanded={tools} aria-controls="board-tools" onClick={() => setTools(!tools)}>
               {/* One label; aria-expanded and the pressed look say whether it's open. */}
-              More
+              {t('More')}
             </button>
             {dirty ? (
-              <HoldButton className="text-button" danger hint="Hold to discard changes" onConfirm={doneArranging}>
-                Discard changes
+              <HoldButton className="text-button" danger hint={t('Hold to discard changes')} onConfirm={doneArranging}>
+                {t('Discard changes')}
               </HoldButton>
             ) : (
               <button type="button" className="text-button" onClick={doneArranging}>
-                Cancel
+                {t('Cancel')}
               </button>
             )}
             <button
@@ -825,26 +825,26 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                 else doneArranging();
               }}
             >
-              Save
+              {t('Save')}
             </button>
           </div>
           <div id="board-tools" className={`board-bar-row board-bar-tools ${tools ? 'is-open' : ''}`}>
             <button type="button" className="button button-quiet board-add-phone" onClick={() => setAdding(true)}>
-              Add widget
+              {t('Add widget')}
             </button>
             {draft.widgets.filter((w) => w.type === 'attention' && w.config?.style !== 'card' && homeStatusSize !== 'hidden').map((w) => (
               <Fragment key={w.id}>
-                <button type="button" className="button button-quiet" onClick={() => setSetting(w.id)}>Edit Needs attention</button>
+                <button type="button" className="button button-quiet" onClick={() => setSetting(w.id)}>{t('Edit Needs attention')}</button>
                 {!home && (
-                  <button type="button" className="button button-quiet" onClick={() => (update((ws) => ws.filter((x) => x.id !== w.id)), setSaid('Needs attention removed.'))}>
-                    Remove Needs attention
+                  <button type="button" className="button button-quiet" onClick={() => (update((ws) => ws.filter((x) => x.id !== w.id)), setSaid(t('{name} removed.', { name: t('Needs attention') })))}>
+                    {t('Remove Needs attention')}
                   </button>
                 )}
               </Fragment>
             ))}
-            <div className="board-tools-group" role="group" aria-label="Layout">
-            <span className="board-cols" role="group" aria-label="Columns">
-              <span>Columns</span>
+            <div className="board-tools-group" role="group" aria-label={t('Layout')}>
+            <span className="board-cols" role="group" aria-label={t('Columns')}>
+              <span>{t('Columns')}</span>
               <span className="seg">
                 {[2, 3, 4, 5, 6].map((n) => (
                   <button
@@ -861,40 +861,40 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                   </button>
                 ))}
               </span>
-              {cols < chosen && <small>{cols} fit in this window</small>}
+              {cols < chosen && <small>{t('{n} fit in this window', { n: cols })}</small>}
             </span>
             {footPhone && draft.phone && (
-              <button type="button" className="text-button" title="Drop this phone order and follow the board's order on wider screens again." onClick={() => setDraft((d) => (d ? { ...d, phone: undefined } : d))}>
-                Match the wide layout
+              <button type="button" className="text-button" title={t("Drop this phone order and follow the board's order on wider screens again.")} onClick={() => setDraft((d) => (d ? { ...d, phone: undefined } : d))}>
+                {t('Match the wide layout')}
               </button>
             )}
-            <label className="check board-fit" title="Lists show fewer items so the board ends at the bottom of the window. Phones still scroll.">
+            <label className="check board-fit" title={t('Lists show fewer items so the board ends at the bottom of the window. Phones still scroll.')}>
               <input type="checkbox" checked={!!draft.fit} onChange={(e) => setDraft((d) => (d ? { ...d, fit: e.target.checked || undefined } : d))} />
-              Fit the window
+              {t('Fit the window')}
             </label>
-            <label className="check board-fit" title="For a tablet or screen on the wall: one status line in place of the header, no tabs, and kept off Home's tabs. A household device also drops the navigation and swipes between its pages.">
+            <label className="check board-fit" title={t("For a tablet or screen on the wall: one status line in place of the header, no tabs, and kept off Home's tabs. A household device also drops the navigation and swipes between its pages.")}>
               <input type="checkbox" checked={!!draft.wall} onChange={(e) => setDraft((d) => (d ? { ...d, wall: e.target.checked || undefined } : d))} />
-              For a wall screen
+              {t('For a wall screen')}
             </label>
             </div>
-            <div className="board-tools-group" role="group" aria-label="Colors">
+            <div className="board-tools-group" role="group" aria-label={t('Colors')}>
             <BoardColors look={draft.look} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} />
             </div>
-            <div className="board-tools-group" role="group" aria-label="Start over">
+            <div className="board-tools-group" role="group" aria-label={t('Start over')}>
             <select
               className="field starter-pick"
-              aria-label="Start over from a layout"
+              aria-label={t('Start over from a layout')}
               value=""
               onChange={(e) => {
                 const st = STARTERS.find((x) => x.id === e.target.value);
                 if (!st) return;
                 setDraft({ ...forThisServer(st.board, snap), name: draft.name });
                 const gone = leftOut(st.board, snap);
-                setNotice(gone.length ? `Left out ${gone.join(', ')} until their apps are connected.` : '');
+                setNotice(gone.length ? t('Left out {names} until their apps are connected.', { names: gone.join(', ') }) : '');
               }}
             >
               <option value="" disabled>
-                Start over from a layout
+                {t('Start over from a layout')}
               </option>
               {STARTERS.map((st) => (
                 <option key={st.id} value={st.id}>
@@ -906,20 +906,20 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               <HoldButton
                 className="text-button"
                 danger
-                hint="Hold to reset"
+                hint={t('Hold to reset')}
                 onConfirm={async () => {
                   const err = await save(null);
                   if (err) setError(err);
                   else setDraft(null);
                 }}
               >
-                Reset to default
+                {t('Reset to default')}
               </HoldButton>
             ) : (
               <HoldButton
                 className="text-button"
                 danger
-                hint="Hold to delete"
+                hint={t('Hold to delete')}
                 onConfirm={async () => {
                   const err = await save(null);
                   if (err) return setError(err);
@@ -927,7 +927,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                   navigate('/');
                 }}
               >
-                Delete this board
+                {t('Delete this board')}
               </HoldButton>
             )}
             </div>
@@ -954,14 +954,14 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               if (!peers[from] || !peers[to]) return;
               if (footPhone) movePhone(peers[from].id, peers[to].id);
               else move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
-              const name = w.config?.title || WIDGET_INFO[w.type].name;
-              setSaid(`${name} moved to ${to + 1} of ${peers.length}.`);
+              const name = w.config?.title || t(WIDGET_INFO[w.type].name);
+              setSaid(t('{name} moved to {n} of {count}.', { name, n: to + 1, count: peers.length }));
               // Focus stays with the widget: the same arrow, or the other one at an end.
               const later = to > from;
               setTimeout(() => {
                 const cell = document.getElementById(`w-${w.id}`);
-                const same = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? 'Move later' : 'Move earlier'}"]`);
-                const other = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? 'Move earlier' : 'Move later'}"]`);
+                const same = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? t('Move later') : t('Move earlier')}"]`);
+                const other = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? t('Move earlier') : t('Move later')}"]`);
                 (same && !same.disabled ? same : other)?.focus();
               }, 30);
             }}
@@ -972,7 +972,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               const next = peers[at + 1] ?? peers[at - 1];
               setUndo({ w, at: draft?.widgets.findIndex((x) => x.id === w.id) ?? 0 });
               update((ws) => ws.filter((x) => x.id !== w.id));
-              setSaid(`${w.config?.title || WIDGET_INFO[w.type].name} removed.`);
+              setSaid(t('{name} removed.', { name: w.config?.title || t(WIDGET_INFO[w.type].name) }));
               setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn') : document.querySelector<HTMLButtonElement>('.board-bar button'))?.focus(), 30);
             }}
             removable={w.type === 'attention' && !home}
@@ -1201,12 +1201,12 @@ function Cell(props: {
     >
       <div ref={inner} className="cell-inner">
         {editing && (
-          <div className="cell-tools" role="toolbar" aria-label={`${info.name} widget`}>
-            <span className="cell-handle" data-grip="cell" title="Drag to move" aria-hidden>
+          <div className="cell-tools" role="toolbar" aria-label={t('{name} widget', { name: t(info.name) })}>
+            <span className="cell-handle" data-grip="cell" title={t('Drag to move')} aria-hidden>
               ⠿
             </span>
             <span className="cell-name">
-              {info.name}
+              {t(info.name)}
               {w.config?.title
                 ? `: ${w.config.title}`
                 : w.config?.container
@@ -1215,26 +1215,26 @@ function Cell(props: {
                     ? `: ${parseConfig(w.config.json)?.title ?? ''}`
                     : ''}
             </span>
-            <span className="cell-sizes" role="group" aria-label="Columns wide">
+            <span className="cell-sizes" role="group" aria-label={t('Columns wide')}>
               {Array.from({ length: props.chosen }, (_, k) => k + 1).map((n) => (
-                <button key={n} type="button" aria-pressed={spanOf(w, props.chosen) === n} title={`${n} of ${props.chosen} columns`} onClick={() => props.onSpan(n)}>
+                <button key={n} type="button" aria-pressed={spanOf(w, props.chosen) === n} title={t('{n} of {count} columns', { n, count: props.chosen })} onClick={() => props.onSpan(n)}>
                   {spanLabel(n, props.chosen)}
                 </button>
               ))}
             </span>
-            <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label="Move earlier">
+            <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label={t('Move earlier')}>
               <Arrow to={props.cols === 1 || w.column ? 'up' : 'left'} />
             </button>
-            <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label="Move later">
+            <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label={t('Move later')}>
               <Arrow to={props.cols === 1 || w.column ? 'down' : 'right'} />
             </button>
             {props.onConfigure && (
-              <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={`Edit ${info.name}`} title="Edit: name, width, items, look">
-                Edit
+              <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={t('Edit {name}', { name: t(info.name) })} title={t('Edit: name, width, items, look')}>
+                {t('Edit')}
               </button>
             )}
             {(info.removable || props.removable) && (
-              <button type="button" className="cell-btn cell-remove" onClick={props.onRemove} aria-label={`Remove ${info.name}`}>
+              <button type="button" className="cell-btn cell-remove" onClick={props.onRemove} aria-label={t('Remove {name}', { name: t(info.name) })}>
                 ×
               </button>
             )}
@@ -1244,7 +1244,7 @@ function Cell(props: {
           <span
             className="cell-resize"
             role="presentation"
-            title="Drag to resize"
+            title={t('Drag to resize')}
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -1646,7 +1646,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
         className="palette drawer"
         role="dialog"
         ref={modal}
-        aria-label="New board"
+        aria-label={t('New board')}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -1654,14 +1654,14 @@ function NewBoard({ onClose }: { onClose: () => void }) {
         }}
       >
         <header className="drawer-head">
-          <h2>New board</h2>
+          <h2>{t('New board')}</h2>
           <button type="button" className="text-button" onClick={onClose}>
-            Close
+            {t('Close')}
           </button>
         </header>
-        <input className="field palette-input" aria-label="Board name" placeholder="Name, like Media or Server room" maxLength={32} value={name} onChange={(e) => (setName(e.target.value), setError(''))} autoFocus />
-        <p className="drawer-sub">Start with</p>
-        <ul className="drawer-list" aria-label="Start with">
+        <input className="field palette-input" aria-label={t('Board name')} placeholder={t('Name, like Media or Server room')} maxLength={32} value={name} onChange={(e) => (setName(e.target.value), setError(''))} autoFocus />
+        <p className="drawer-sub">{t('Start with')}</p>
+        <ul className="drawer-list" aria-label={t('Start with')}>
           {choices.map((c) => (
             <li key={c.id}>
               <button type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)}>
@@ -1674,11 +1674,11 @@ function NewBoard({ onClose }: { onClose: () => void }) {
         <footer className="drawer-foot">
           {(() => {
             const gone = leftOut((choices.find((c) => c.id === pick) ?? choices[0]).board, snap);
-            return gone.length ? <span className="drawer-note">Leaves out {gone.join(', ')} until their integrations are set up.</span> : null;
+            return gone.length ? <span className="drawer-note">{t('Leaves out {names} until their integrations are set up.', { names: gone.join(', ') })}</span> : null;
           })()}
           {error && <span className="crit-text" role="alert">{error}</span>}
           <button type="submit" className="button board-save" disabled={busy}>
-            <Busy on={!!(busy)} word={'Creating...'}>Create board</Busy>
+            <Busy on={!!(busy)} word={t('Creating...')}>{t('Create board')}</Busy>
           </button>
         </footer>
       </form>
