@@ -81,7 +81,7 @@ few bold leads, as 1.0.0 and 1.1.0 do.
    ```sh
    git checkout main
    git merge --ff-only dev
-   git tag v1.2.0
+   git tag -a v1.2.0 -m "Patchboard 1.2.0"
    git push --atomic origin main dev v1.2.0
    ```
 

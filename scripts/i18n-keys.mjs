@@ -59,6 +59,8 @@ for (const m of (setup.match(/export const THRESHOLDS[^=]*= \[([\s\S]*?)\n\];/)?
 for (const m of readFileSync('server/alerts.ts', 'utf8').matchAll(new RegExp(String.raw`\bsay\(` + str, 'g'))) keys.add(pick(m, 1));
 // A widget's views, named in shared/board.ts.
 for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export function viewsOf[\s\S]*?\n}/)?.[0] ?? '').matchAll(/\['[\w]*', '([^']+)'\]/g)) keys.add(m[1]);
+// The starting layouts under Start over and in New board.
+for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export const STARTERS[^=]*= \[([\s\S]*?)\n\];/)?.[1] ?? '').matchAll(new RegExp(String.raw`^\s{2,4}(?:\{ id: '[\w-]+', )?(?:name|about):\s*` + str + String.raw`(?:, about:\s*` + str + ')?', 'gm'))) { keys.add(pick(m, 1)); keys.add(pick(m, 3)); }
 keys.delete('');
 
 const sorted = [...keys].sort((a, b) => a.localeCompare(b));

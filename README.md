@@ -18,7 +18,7 @@ runs at [demo.patchboard.run](https://demo.patchboard.run).
 - **Problems first.** Home opens on what needs you: a crashed container, a
   pool filling up, a stalled download, an app that stopped answering. When
   nothing does, it says so in two words.
-- **The fix is one click away.** Every problem links to its container:
+- **The fix is one click away.** A container problem links to its container:
   live logs, your runbook's section for it, restart, and an update that shows
   the release notes first, marks security fixes and breaking changes, and
   rolls back on its own if the new image doesn't come back healthy.

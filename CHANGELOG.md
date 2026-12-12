@@ -4,7 +4,7 @@
 
 - **Arrange in six more languages.** The arrange bar, More, each card's
   controls and New board now follow the language set in Settings, Look.
-  The layouts under Start over still show their English names.
+  So do the layouts under Start over.
 
 ## 1.31.0 (2026-12-12)
 

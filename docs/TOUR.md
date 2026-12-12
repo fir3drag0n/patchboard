@@ -395,7 +395,9 @@ start from a layout.
   layout, under More, drops it.
 - Cards keep full previews and fitted counts. The floating arrange bar
   holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
-  Reset sit under More.
+  Reset sit under More, grouped as layout, colors and starting over.
+- Removing a card shows Undo in the bar. Escape leaves Arrange when
+  nothing has changed.
 - **Colors** gives a board its own theme, mode and accent everywhere, so
   the kitchen board stays light. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
@@ -482,7 +484,9 @@ household link.
 
 - **Where alerts go**, first: Discord, email, ntfy and the rest.
 - Storage-full and drive-hot thresholds, each with warning and alarm
-  levels, for every device.
+  levels, for every device. A number outside its range, or a warning at
+  or above its alarm, is marked at the field, and Save stays in view
+  while numbers are unsaved.
 - **Weekly summary** arrives where alerts do, on your chosen day and hour.
 
 ![Settings, Alerts](screenshots/settings-alerts.webp)

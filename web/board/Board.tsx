@@ -898,7 +898,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               </option>
               {STARTERS.map((st) => (
                 <option key={st.id} value={st.id}>
-                  {st.name}: {st.about}
+                  {t(st.name)}: {t(st.about)}
                 </option>
               ))}
             </select>
@@ -1627,7 +1627,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState('empty');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const choices = [{ id: 'empty', name: 'Empty', about: 'Nothing yet. Add the widgets you want.', board: EMPTY_BOARD }, ...STARTERS];
+  const choices = [{ id: 'empty', name: t('Empty'), about: t('Nothing yet. Add the widgets you want.'), board: EMPTY_BOARD }, ...STARTERS.map((st) => ({ ...st, name: t(st.name), about: t(st.about) }))];
   const create = async () => {
     const clean = cleanBoardName(name);
     if (!clean) return setError('Give it a name.');
