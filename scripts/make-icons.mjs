@@ -1,27 +1,23 @@
 // Draws Patchboard's app icons and favicon from the mark below.
 // Run: npm run icons (needs Chrome or Chromium, like npm run screenshots).
 //
-// The mark is a P drawn on its own 300 by 334 grid: an open bowl in the
-// tile's ink, one stroke of 68 all the way round, and a blue stem 76 wide
-// that meets the bowl on a slant and ends in a foot slanted the other way.
-// It is set on the 512 tile 290 tall, 3 right and 18 below the middle of its
-// own box. That puts the tile's center halfway between the middle of the
-// mark's box and the middle of its painted area: centered by its edges alone
-// it reads as sitting high, and centered by weight alone the bowl hangs
-// right. Dark and light share the
-// geometry; only the tile and the ink change. Mono is for e-ink and comes in
-// two: black on white for a light phone, white on black for a dark one, the
-// tab a quiet gray instead of blue. The whole
-// mark sits inside the circle Android crops maskable icons to, so one file
-// serves both purposes.
+// The mark is a vector P drawn on a 2134 square, here moved onto
+// a 300 by 334 grid of its own: an open bowl in the tile's ink and a blue
+// stem that ends in a foot slanted the other way. It sits on the 512 tile
+// where he drew it, centered by its box and 64% of the tile wide. Dark and
+// light share the geometry; only the tile and the ink change. Mono is for
+// e-ink and comes in two: black on white for a light phone, white on black
+// for a dark one, the tab a quiet gray instead of blue. At full size the mark
+// reaches past the circle some Android launchers crop a maskable icon to, so
+// the maskable files draw it at 82.5%, inside that circle.
 
 import { writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
-const BOWL = 'M0 12Q0 0 12 0H185A115 115 0 0 1 185 230H76L0 190V162H185A47 47 0 0 0 185 68H12Q0 68 0 56Z';
-const TAB = 'M0 190L76 230V290.98A5 5 0 0 1 73.33 295.41L7.33 330.14A5 5 0 0 1 0 325.72Z';
+const BOWL = 'M12.962 0l171.963 0c63.128 0 115.075 51.946 115.075 115.075c0 63.128-51.946 115.075-115.075 115.075l-108.882 0l-76.044-40.038l0-27.94l184.926 0c25.836 0 47.096-21.26 47.096-47.096c0-25.836-21.26-47.096-47.096-47.096l-171.963 0c-9.678 0-12.962-3.284-12.962-12.962l0-42.055c0-9.678 3.284-12.962 12.962-12.962Z';
+const TAB = 'M0 190.11l76.044 33.413l0 66.539c0 2.688-1.191 4.655-3.572 5.899l-64.983 33.966c-3.629 1.901-7.489 0.231-7.489-4.436l0-135.382Z';
 /** Where the mark's own grid sits on the 512 tile. */
-const PLACE = 'translate(128.76 129) scale(0.86826)';
+const PLACE = 'translate(92.776 76.082) scale(1.08762)';
 const BLUE = '#3b82f6';
 const TILES = {
   dark: { tile: '#0b0c0e', ink: '#f1e2cc' },
@@ -56,15 +52,17 @@ const jobs = [
     { name: `icon-mono-${size}.png`, svg: iconSvg('mono'), size },
     { name: `icon-mono-dark-${size}.png`, svg: iconSvg('mono-dark'), size },
   ]),
-  { name: 'favicon-mono.png', svg: iconSvg('mono', { scale: 1.3, radius: 96 }), size: 64 },
-  { name: 'favicon-mono-dark.png', svg: iconSvg('mono-dark', { scale: 1.3, radius: 96 }), size: 64 },
+  // Android's maskable icons: the mark drawn smaller, so a round crop keeps all of it.
+  ...['', '-light', '-mono', '-mono-dark'].map((tone) => ({ name: `icon${tone}-maskable-512.png`, svg: iconSvg(tone.slice(1) || 'dark', { scale: 0.825 }), size: 512 })),
+  { name: 'favicon-mono.png', svg: iconSvg('mono', { scale: 1.04, radius: 96 }), size: 64 },
+  { name: 'favicon-mono-dark.png', svg: iconSvg('mono-dark', { scale: 1.04, radius: 96 }), size: 64 },
   // The tab icon: the mark alone, in the ink that reads on the browser's
   // bar. favicon.png is for a dark browser, favicon-light.png for a light one.
   { name: 'favicon.png', svg: tabSvg(TILES.dark.ink), size: 64 },
   { name: 'favicon-light.png', svg: tabSvg(TILES.light.ink), size: 64 },
   // favicon.ico can't tell which bar it is on, so it keeps a rounded tile
   // with the mark grown: it reads at 16 pixels on either.
-  ...[16, 32, 48].map((size) => ({ name: `ico-${size}`, svg: iconSvg('dark', { scale: 1.3, radius: 96 }), size })),
+  ...[16, 32, 48].map((size) => ({ name: `ico-${size}`, svg: iconSvg('dark', { scale: 1.04, radius: 96 }), size })),
 ];
 
 if (process.argv[1]?.endsWith('make-icons.mjs')) {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A new app icon, drawn as clean vectors.** The P is the same shape,
+  redrawn with crisp edges and set larger on its square, centered by its
+  edges. Android gets its own maskable icon with the mark at 82.5%, so a
+  launcher that crops icons to a circle keeps all of it. The bare mark on a
+  browser tab stays as it was.
+
 ## 1.32.2 (2026-12-13)
 
 - **Home holds still at every density.** At the compact or large density,

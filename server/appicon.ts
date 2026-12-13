@@ -69,8 +69,9 @@ export function clearAppIcon(): void {
   rmSync(dir(), { recursive: true, force: true });
 }
 
-// favicon.png, favicon-light.png, icon-180.png, icon-light-192.png, icon-mono-dark-512.png...
-const ICON_PATH = /^\/(?:favicon(?:-light|(-mono(?:-dark)?))?\.png|icon(?:-light|(-mono(?:-dark)?))?-(180|192|512)\.png)$/;
+// favicon.png, favicon-light.png, icon-180.png, icon-light-192.png, icon-mono-dark-512.png,
+// icon-maskable-512.png... Your own icon has no maskable version: the 512 serves for it.
+const ICON_PATH = /^\/(?:favicon(?:-light|(-mono(?:-dark)?))?\.png|icon(?:-light|(-mono(?:-dark)?))?(?:-maskable)?-(180|192|512)\.png)$/;
 
 /** The uploaded icon for one of the usual icon addresses, or null to serve the P. */
 export function appIconFor(path: string): Buffer | null {
