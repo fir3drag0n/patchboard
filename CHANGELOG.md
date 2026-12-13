@@ -5,6 +5,8 @@
 - **Arrange in six more languages.** The arrange bar, More, each card's
   controls and New board now follow the language set in Settings, Look.
   So do the layouts under Start over.
+- **A link for each integration.** Every row in docs/INTEGRATIONS.md has
+  its own anchor, so a link can point at one integration.
 
 ## 1.31.0 (2026-12-12)
 

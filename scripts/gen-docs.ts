@@ -37,7 +37,7 @@ const integrations = [
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((i) => {
           const vars = [i.env.length ? code(i.env) : 'nothing to set', i.optional?.length ? `optional ${code(i.optional)}` : ''].filter(Boolean).join('; ');
-          return `| **${cell(i.name)}** | ${cell(opening(i.adds))} | ${vars} | ${cell(i.where ?? '')} |`;
+          return `| <a id="${i.id}"></a>**${cell(i.name)}** | ${cell(opening(i.adds))} | ${vars} | ${cell(i.where ?? '')} |`;
         }),
     ].join('\n'),
   ),
