@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.32.2 (2026-12-13)
 
 - **Home holds still at every density.** At the compact or large density,
   a board near the height of the window could flicker without end: Fit
