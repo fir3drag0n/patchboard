@@ -5,6 +5,9 @@
 - **The demo says which version it runs.** Its label in the header reads
   Demo 1.32.0 · Install and goes to the install steps on patchboard.run,
   so you can tell at a glance whether the hosted demo is current.
+- **A growth forecast only under the pool it is about.** Patchboard keeps
+  history for your largest TrueNAS pool, but every pool showed that pool's
+  growth line and forecast. Now only the largest one does.
 
 ## 1.32.0 (2026-12-13)
 

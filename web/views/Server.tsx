@@ -112,7 +112,7 @@ export function Server() {
     switch (id) {
       case 'storage':
         return nas ? (
-          nas.pools.map((p) => <PoolSection key={p.name} pool={p} snapshots={nas.snapshots} now={now} />)
+          nas.pools.map((p) => <PoolSection key={p.name} pool={p} tracked={p.name === largestPool(nas.pools)} snapshots={nas.snapshots} now={now} />)
         ) : nasSource ? (
           <NasStorage nas={nasSource.data as NasSystem | null} label={nasSource.label} />
         ) : (
@@ -191,7 +191,13 @@ export function Server() {
   );
 }
 
-function PoolSection({ pool, snapshots, now }: { pool: Pool; snapshots: number | null; now: number }) {
+/** The pool whose use the server records over time (server/hub.ts): the largest. */
+function largestPool(pools: Pool[]): string | undefined {
+  return pools.slice().sort((a, b) => b.sizeBytes - a.sizeBytes)[0]?.name;
+}
+
+/** `tracked`: this pool has the history, so it gets the growth line and forecast. */
+function PoolSection({ pool, tracked, snapshots, now }: { pool: Pool; tracked: boolean; snapshots: number | null; now: number }) {
   const limits = useLimits();
   const h = useHistory(['pool.used', 'pool.size'], 24 * 90, 120, 15 * 60_000);
   const level = storageLevel(pool.usedPct, limits);
@@ -211,8 +217,8 @@ function PoolSection({ pool, snapshots, now }: { pool: Pool; snapshots: number |
         </span>
       </div>
       <Meter label={`Storage used on ${pool.name}`} value={pool.usedPct} level={level} />
-      <p className="forecast-line">{forecast(h['pool.used'], pool, now)}</p>
-      <Spark data={h['pool.used']} height={40} format={size} min={Math.min(...(h['pool.used'] ?? [[0, 0]]).map((p) => p[1])) * 0.98} label="Pool used, last 90 days" />
+      {tracked && <p className="forecast-line">{forecast(h['pool.used'], pool, now)}</p>}
+      {tracked && <Spark data={h['pool.used']} height={40} format={size} min={Math.min(...(h['pool.used'] ?? [[0, 0]]).map((p) => p[1])) * 0.98} label="Pool used, last 90 days" />}
       <dl className="ledger">
         <Row k="Health">
           <span className={pool.healthy ? '' : 'crit-text'}>
