@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Home holds still at every density.** At the compact or large density,
+  a board near the height of the window could flicker without end: Fit
+  shortened the lists so the page fit, the scrollbar went away, Fit took the
+  wider page for new room and put the lists back, and the scrollbar
+  returned. Fit now measures the board and the scrollbar in the same units,
+  and lets a shift of under two pixels pass, so neither the scrollbar
+  coming and going nor the header growing a fraction of a pixel counts as
+  new room. A new check watches the main pages at eight screen sizes in
+  every density with scrollbars showing, and Home at every height from 600
+  to 1380, and fails on a page that keeps moving.
 - **Sun and moon fits on any wall tablet.** On a tablet hung upright, the
   moon drew over the sunrise and daylight times, and in German or Dutch the
   long labels ran into the times beside them. The times now line up under

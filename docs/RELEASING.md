@@ -73,7 +73,10 @@ few bold leads, as 1.0.0 and 1.1.0 do.
    Run `npm run test:zoom` for browser zoom and enlarged-text checks, and
    `npm run test:fit` for anything that changes layout, taps or hovers.
    Run `npm run test:wall` for anything a wall board shows: it opens every
-   wall layout on landscape and upright tablets in three languages.
+   wall layout on landscape and upright tablets in three languages. Run
+   `npm run test:steady` for Fit or anything that changes a page's height:
+   it watches the main pages with scrollbars showing, in every density, for
+   a layout that keeps changing on its own.
    See [Accessibility checks](ACCESSIBILITY.md) for coverage and manual checks.
 5. Run `npm run release:check -- v1.2.0`. It checks the tag against
    `package.json` and both lockfile versions, and requires one matching,

@@ -330,15 +330,20 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     // Only available room matters. Observing the board's parent also catches
     // Welcome disappearing and board tabs appearing, without resetting when
     // Fit itself changes the board's height.
-    let room = '';
+    let room: number[] = [];
     const ro = new ResizeObserver(() => {
       const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
       // The width with the scrollbar's own counted back in: trimming that makes the page fit takes the
       // scrollbar away, and a board 15px wider is the same room, not a reason to start over. Counting
       // it as new room put the lists back, the scrollbar back, and Fit trimming again, forever.
+      // Both in screen pixels: at a density other than 100% the board's clientWidth is in the page's
+      // zoomed units and the scrollbar isn't, so the sum still moved and the loop came back.
       const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-      const next = `${el.getBoundingClientRect().top + window.scrollY}:${el.clientWidth + scrollbar}:${foot?.getBoundingClientRect().height ?? 0}`;
-      if (next === room) return;
+      const box = el.getBoundingClientRect();
+      const next = [box.top + window.scrollY, box.width + scrollbar, foot?.getBoundingClientRect().height ?? 0];
+      // A zoomed page also shifts by a fraction of a pixel when the board's height changes (the
+      // header above it grew 0.2px at the large density): that is the same room too.
+      if (room.length && next.every((v, i) => Math.abs(v - room[i]) < 2)) return;
       room = next;
       setTrim({});
       setPosters({});
