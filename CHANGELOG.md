@@ -12,6 +12,12 @@
   new room. A new check watches the main pages at eight screen sizes in
   every density with scrollbars showing, and Home at every height from 600
   to 1380, and fails on a page that keeps moving.
+- **The app icon sits in the middle of its square.** The mark had been
+  moved right and down to look centered, but the move right made the bowl
+  hang off to the side. It now sits halfway between the middle of its edges
+  and the middle of its weight, on every home screen icon and favicon.ico.
+  The bare mark on a browser tab stays as it was, where it lands on whole
+  pixels.
 - **Arrange buttons stay 44 pixels at the compact density.** On a touch
   screen the move and size buttons came out 40 pixels square, because the
   compact density shrinks the page to 90%.
