@@ -159,23 +159,51 @@ try {
   // line, dots for the pages it swipes between.
   {
     const made = {};
-    for (const id of ['wall-clock', 'wall-markets']) {
+    const WALLS = ['wall-clock', 'wall-markets', 'wall-house', 'wall-cameras', 'wall-media', 'wall-car'];
+    for (const id of WALLS) {
       const st = STARTERS.find((s) => s.id === id);
-      made[id] = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, { ...st.board, name: st.name.replace('Wall: ', '').replace(/^./, (c) => c.toUpperCase()) });
+      // A new house wall leaves its Home Assistant card for you to fill; the picture shows it filled.
+      const ha = 'light.living_room,light.porch,lock.front_door,cover.garage_door';
+      const widgets = st.board.widgets.map((w) => (w.type === 'homeassistant' ? { ...w, config: { ...w.config, entities: ha } } : w));
+      made[id] = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, { ...st.board, widgets, name: st.name.replace('Wall: ', '').replace(/^./, (c) => c.toUpperCase()) });
     }
     const { path: link, panel } = await page.evaluate(async () => (await fetch('/api/household', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ name: 'Kitchen tablet' }) })).json());
     const device = await page.evaluate(async () => (await (await fetch('/api/household')).json()).find((d) => d.name === 'Kitchen tablet').id);
-    const pages = { opens: `/b/${made['wall-clock']}`, pages: [`/b/${made['wall-markets']}`, '/monitor'] };
+    const pages = { opens: `/b/${made['wall-clock']}`, pages: [...WALLS.slice(1).map((id) => `/b/${made[id]}`), '/monitor'] };
     await page.evaluate(async ([id, view]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(view) }), [device, pages]);
     const wall = await context(browser, { viewport: { width: 960, height: 600 }, deviceScaleFactor: 2, colorScheme: 'dark' });
     const wp = await wall.newPage();
     await wp.goto(demo.base + link);
     await settle(wp, 3500);
     await shoot(wp, 'wall-clock');
-    await wp.locator('.wall-dots button').nth(1).click();
-    await settle(wp, 3000);
-    await shoot(wp, 'wall-markets');
+    // Each other wall layout, as the site's wall gallery shows them. A
+    // household device goes back to its first page when sent anywhere else,
+    // so it turns the pages the way a person does: the right arrow.
+    for (const id of WALLS.slice(1)) {
+      await wp.keyboard.press('ArrowRight');
+      await settle(wp, 3500);
+      await shoot(wp, id);
+    }
+    // The clock at night, under the device's dimming: the 22 to 7 hours, on a page
+    // whose clock reads twenty to midnight. Then on a tablet hung upright, by day.
+    await page.evaluate(async ([id, view]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(view) }), [device, { ...pages, dim: '22-7' }]);
+    const night = await wall.newPage();
+    const late = new Date();
+    late.setHours(23, 40, 0, 0);
+    await night.clock.setFixedTime(late);
+    await night.goto(demo.base + pages.opens);
+    await settle(night, 3500);
+    await shoot(night, 'wall-night');
+    await night.close();
+    await page.evaluate(async ([id, view]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(view) }), [device, { ...pages, dim: null }]);
     await wall.close();
+    // A context of its own: the night page's fixed clock belongs to the whole context.
+    const tall = await context(browser, { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+    const upright = await tall.newPage();
+    await upright.goto(demo.base + link);
+    await settle(upright, 3500);
+    await shoot(upright, 'wall-portrait');
+    await tall.close();
     // The same device's picture, as an e-paper panel with no browser fetches it.
     const pic = await fetch(`${demo.base}${panel}`);
     writeFileSync(join(OUT, 'panel.png'), Buffer.from(await pic.arrayBuffer()));
