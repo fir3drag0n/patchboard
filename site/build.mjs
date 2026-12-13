@@ -9,10 +9,9 @@
 //                           folder and check the page says what the
 //                           repository says; CI runs this
 //
-// Icons come from the same two icon sets the app uses and are kept in
-// site/dist/icons between builds. An icon neither set draws goes in
-// site/icons as <integration id>.png or .svg and is used first. Run from the repository root.
-import { mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+// Every integration's icon is a file in site/icons, named <integration id>.svg
+// or .png and drawn to read on the dark page. The build fails when one is missing. Run from the repository root.
+import { mkdirSync, writeFileSync, copyFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,8 +28,6 @@ copyFileSync('site/site.css', `${OUT}/site.css`);
 copyFileSync('docs/screenshots/panel.png', `${OUT}/img/panel.png`);
 copyFileSync('docs/brand/social-preview.png', `${OUT}/social-preview.png`);
 
-// Icon names as the app resolves them (web/lib/connect.ts), then both icon sets in turn.
-const SLUG = { overseerr: 'seerr', qbit: 'qbittorrent', dockerhosts: 'docker', homeassistant: 'home-assistant', synology: 'synology-dsm', unifi: 'unifi', paperless: 'paperless-ngx', pbs: 'proxmox', pihole: 'pi-hole', adguard: 'adguard-home', uptimekuma: 'uptime-kuma', npm: 'nginx-proxy-manager', speedtest: 'speedtest-tracker', tessie: 'tesla', prometheus: 'prometheus', nut: 'nut', hardcover: 'hardcover', healthchecks: 'healthchecks' };
 // Things that are not a product: drawn here in the page's own ink, 24 grid, 1.75 stroke.
 const G = (d) => `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const GLYPH = {
@@ -46,48 +43,16 @@ const GLYPH = {
   system: G('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/>'),
 };
 const by = new Map(INTEGRATIONS.map((i) => [i.id, i]));
-const have = {}, light = {}, miss = [];
-const MISS = `${OUT}/icons/_missing.json`;
-const missing = new Set(existsSync(MISS) ? JSON.parse(readFileSync(MISS, 'utf8')) : []);
-const grab = async (url, file) => {
-  if (existsSync(file)) return true;
-  if (CHECK) return false;
-  if (missing.has(url)) return false;
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) { if (r.status === 404) missing.add(url); return false; }
-    writeFileSync(file, Buffer.from(await r.arrayBuffer()));
-    return true;
-  } catch { return false; }
-};
-const DASH = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons', SELF = 'https://cdn.jsdelivr.net/gh/selfhst/icons';
-// Our own copies come first.
-for (const f of existsSync('site/icons') ? readdirSync('site/icons') : []) {
-  copyFileSync(`site/icons/${f}`, `${OUT}/icons/${f}`);
-  have[f.replace(/\.\w+$/, '')] = f;
-}
-// Eight at a time: a cold build asks for a few hundred small files.
-const fetchIcon = async (i) => {
-  if (GLYPH[i.id] || have[i.id]) return;
-  const slug = SLUG[i.id] ?? i.id;
-  for (const [url, ext] of [[`${DASH}/svg/${slug}.svg`, 'svg'], [`${SELF}/svg/${slug}.svg`, 'svg'], [`${DASH}/png/${slug}.png`, 'png'], [`${SELF}/png/${slug}.png`, 'png']]) {
-    if (await grab(url, `${OUT}/icons/${i.id}.${ext}`)) { have[i.id] = `${i.id}.${ext}`; break; }
-  }
-  if (!have[i.id]) { miss.push(i.id); return; }
-  // A version drawn for dark backgrounds, where a set has one.
-  if (await grab(`${DASH}/svg/${slug}-light.svg`, `${OUT}/icons/${i.id}-light.svg`)) light[i.id] = `${i.id}-light.svg`;
-};
-const line = [...INTEGRATIONS];
-await Promise.all(Array.from({ length: 8 }, async () => { for (let i = line.shift(); i; i = line.shift()) await fetchIcon(i); }));
-if (!CHECK) writeFileSync(MISS, JSON.stringify([...missing]));
+const have = {};
+for (const f of readdirSync('site/icons')) { copyFileSync(`site/icons/${f}`, `${OUT}/icons/${f}`); have[f.replace(/\.\w+$/, '')] = f; }
+const miss = INTEGRATIONS.filter((i) => !GLYPH[i.id] && !have[i.id]).map((i) => i.id);
+if (miss.length) { console.error(`site: no icon in site/icons for ${miss.join(', ')}`); process.exit(1); }
 // Width and height of a WebP or PNG, so every picture reserves its space before it loads.
 const size = (file) => { const b = readFileSync(file); if (b.toString('latin1', 1, 4) === 'PNG') return [b.readUInt32BE(16), b.readUInt32BE(20)]; const k = b.toString('latin1', 12, 16); if (k === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; if (k === 'VP8L') { const n = b.readUInt32LE(21); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; } return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
 const wh = (name) => { const [w, h] = size(`${OUT}/img/${name}`); return `width="${w}" height="${h}"`; };
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const first = (s) => esc(s.replace(/^Required\.\s*/, '').split(/(?<=\.)\s/)[0]);
-// Drawn in one ink with no version for the other background: turned over there.
-const TURN = { portainer: 'turn-d', backrest: 'turn-d', sitewatcher: 'turn-d' };
-const pic = (i, attrs0 = '') => { const attrs = attrs0 + (TURN[i.id] ? ` class="${TURN[i.id]}"` : ''); return light[i.id] && TURN[i.id] !== 'turn-d' ? `<img src="icons/${light[i.id]}" alt="" ${attrs}>` : `<img src="icons/${have[i.id]}" alt="" ${attrs}>`; };
+const pic = (i, attrs = '') => `<img src="icons/${have[i.id]}" alt="" ${attrs}>`;
 const icon = (i) => GLYPH[i.id] ?? (have[i.id] ? pic(i, 'loading="lazy" width="28" height="28"') : `<span class="mono">${esc(i.name[0])}</span>`);
 const MARK = `<svg class="mark" viewBox="0 0 300 334" aria-hidden="true"><path class="bowl" d="M0 12Q0 0 12 0H185A115 115 0 0 1 185 230H76L0 190V162H185A47 47 0 0 0 185 68H12Q0 68 0 56Z"/><path fill="#3b82f6" d="M0 190L76 230V290.98A5 5 0 0 1 73.33 295.41L7.33 330.14A5 5 0 0 1 0 325.72Z"/></svg>`;
 const withIcon = INTEGRATIONS.filter((i) => have[i.id]);
@@ -186,4 +151,4 @@ if (CHECK) {
   if (!html.includes("querySelector('pre code')")) wrong.push('Copy does not read the command block');
   if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
   console.log(`site: ${N} integrations, ${releases} releases, ${tests} tests, ${languages} languages; every integration is on the page.`);
-} else console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'light versions', Object.keys(light).length, 'of', N, '; missing:', miss.join(' '));
+} else console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'of', N);
