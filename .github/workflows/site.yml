@@ -7,7 +7,7 @@ name: Site
 on:
   push:
     branches: [dev]
-    paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**']
+    paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**', 'docs/brand/**']
   schedule:
     - cron: '0 14 * * 1'
   workflow_dispatch:
@@ -26,4 +26,5 @@ jobs:
       - name: Wait for Cloudflare to deploy the push
         if: github.event_name == 'push'
         run: sleep 300
-      - run: node site/lighthouse.mjs
+      - run: node site/lighthouse.mjs https://patchboard.run
+      - run: node site/lighthouse.mjs https://patchboard.run/docker
