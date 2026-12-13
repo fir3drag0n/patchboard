@@ -7,6 +7,9 @@
   So do the layouts under Start over.
 - **A link for each integration.** Every row in docs/INTEGRATIONS.md has
   its own anchor, so a link can point at one integration.
+- **Search engines leave Patchboard out.** Every page asks them not to
+  index it, so a dashboard on the internet, or the hosted demo, stays out of
+  search results.
 
 ## 1.31.0 (2026-12-12)
 

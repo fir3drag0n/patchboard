@@ -120,6 +120,9 @@ export function securityHeaders(indexHtml: string | null, frames: () => string[]
     c.header('X-Frame-Options', 'DENY');
     // Links out to your apps shouldn't carry Patchboard's address with them.
     c.header('Referrer-Policy', 'no-referrer');
+    // A dashboard is private to its owner, so search engines are asked to leave
+    // every page out, the hosted demo included.
+    c.header('X-Robots-Tag', 'noindex');
     c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
     // Browsers honor this only on a secure origin; over plain http on a LAN
     // address it does nothing but print a warning in every console.
