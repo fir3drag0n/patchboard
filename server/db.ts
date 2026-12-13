@@ -88,6 +88,13 @@ export function latestSample(key: string): { at: number; v: number } | undefined
   return r ? { at: Number(r.at), v: Number(r.v) } : undefined;
 }
 
+const clearSampleStmt = db.prepare('delete from samples where key = ?');
+
+/** Every sample of one key: its history starts over. */
+export function clearSamples(key: string): void {
+  clearSampleStmt.run(key);
+}
+
 export function pruneSamples(keyPrefix: string, olderThanMs: number): void {
   pruneSamplesStmt.run(`${keyPrefix}%`, Date.now() - olderThanMs);
 }

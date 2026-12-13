@@ -19,6 +19,7 @@ import { t as tr, tn } from '../lib/i18n.ts';
 import { pct, size, speed, temp } from '../lib/format.ts';
 import { useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
+import { recordedPool } from '../../shared/pools.ts';
 
 interface FeedLine {
   key: string;
@@ -102,7 +103,8 @@ export function Monitor() {
   const host = nas?.hostname ?? snap.brand?.name ?? 'patchboard';
   // E-ink redraws once a minute, so its clock shows no seconds.
   const time = new Date(now).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', ...(eink ? {} : { second: '2-digit' }), hour12: !clock24 });
-  const pool = nas?.pools[0];
+  // The pool the storage history follows, so its line matches its numbers.
+  const pool = recordedPool(nas?.pools, snap?.poolHistory);
   const poolLevel = pool ? (pool.usedPct >= limits.poolCritPct ? 'is-crit' : pool.usedPct >= limits.poolWarnPct ? 'is-warn' : '') : '';
   const netMax = Math.max(1, ...rxLine.map((p) => p[1]), ...txLine.map((p) => p[1]));
   // While TrueNAS's live feed reconnects (after a restart), the last recorded reading stands in.

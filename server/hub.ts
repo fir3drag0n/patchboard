@@ -17,7 +17,11 @@ import { anyNotifier, notifyAlerts, send } from './notify.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
 import { getCatalog, setCatalogContainers } from './catalog.ts';
 import { config } from './config.ts';
-import { firstEventAt, kvGet, kvSet, lastEventAt, latestSample, pruneAudit, listChanges, prune, pruneSamples, recordEvent, recordSamples } from './db.ts';
+import { clearSamples, firstEventAt, kvGet, kvSet, lastEventAt, latestSample, pruneAudit, listChanges, prune, pruneSamples, recordEvent, recordSamples } from './db.ts';
+import { poolSample } from '../shared/pools.ts';
+
+/** kv: which pool the storage history follows (shared/pools.ts). */
+const POOL_HISTORY = 'pool.history';
 import { demoContainers, demoSampleHistory } from './demo.ts';
 import { seedPoolHistoryFromAudits } from './notes.ts';
 import { heldContainers, pendingUpdates, settleUpdates } from './updates.ts';
@@ -199,9 +203,15 @@ export class Hub {
     const last = latestSample('pool.used');
     if (!last || at - last.at >= 6 * 3_600_000) {
       const nas = this.sources.truenas?.ok ? (this.sources.truenas.data as TruenasData) : null;
-      const pool = nas?.pools.slice().sort((a, b) => b.sizeBytes - a.sizeBytes)[0];
-      if (pool) out.push(['pool.used', pool.usedBytes], ['pool.size', pool.sizeBytes]);
-      else if (sys?.pool) out.push(['pool.used', sys.pool.usedBytes], ['pool.size', sys.pool.totalBytes]);
+      const s = poolSample(nas?.pools, sys?.pool, kvGet<string>(POOL_HISTORY), !!config.truenas);
+      if (s) {
+        if (s.restart) {
+          clearSamples('pool.used');
+          clearSamples('pool.size');
+        }
+        kvSet(POOL_HISTORY, s.id);
+        out.push(['pool.used', s.used], ['pool.size', s.size]);
+      }
     }
     // The car's own readings, once each time Tessie has a newer one, kept a month.
     const cars = this.sources.tessie?.ok ? (this.sources.tessie.data as CarData) : null;
@@ -382,6 +392,7 @@ export class Hub {
       readOnly: config.readOnly,
       ignored: kvGet<string[]>('ignored') ?? [],
       ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
+      poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
       limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi },
       pages: kvGet('pages') ?? {},

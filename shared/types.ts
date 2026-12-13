@@ -1751,6 +1751,8 @@ export interface Links {
 
 export interface Snapshot {
   demo: boolean;
+  /** Which pool the storage history follows, as "truenas:<name>" or "path:<mount>" (shared/pools.ts). */
+  poolHistory?: string | null;
   generatedAt: number;
   sources: Partial<Record<SourceId, SourceState>>;
   alerts: Alert[];

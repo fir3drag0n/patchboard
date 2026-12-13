@@ -22,6 +22,7 @@ import { tabKeys } from '../lib/tabs.ts';
 import { ONE_COLUMN, useMedia } from '../lib/phone.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { recordedPool } from '../../shared/pools.ts';
 
 const DAY = 86_400_000;
 
@@ -112,7 +113,7 @@ export function Server() {
     switch (id) {
       case 'storage':
         return nas ? (
-          nas.pools.map((p) => <PoolSection key={p.name} pool={p} tracked={p.name === largestPool(nas.pools)} snapshots={nas.snapshots} now={now} />)
+          nas.pools.map((p) => <PoolSection key={p.name} pool={p} tracked={p.name === recordedPool(nas.pools, snap.poolHistory)?.name} snapshots={nas.snapshots} now={now} />)
         ) : nasSource ? (
           <NasStorage nas={nasSource.data as NasSystem | null} label={nasSource.label} />
         ) : (
@@ -189,11 +190,6 @@ export function Server() {
       )}
     </div>
   );
-}
-
-/** The pool whose use the server records over time (server/hub.ts): the largest. */
-function largestPool(pools: Pool[]): string | undefined {
-  return pools.slice().sort((a, b) => b.sizeBytes - a.sizeBytes)[0]?.name;
 }
 
 /** `tracked`: this pool has the history, so it gets the growth line and forecast. */

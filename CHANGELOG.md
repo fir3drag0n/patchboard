@@ -5,9 +5,13 @@
 - **The demo says which version it runs.** Its label in the header reads
   Demo 1.32.0 · Install and goes to the install steps on patchboard.run,
   so you can tell at a glance whether the hosted demo is current.
-- **A growth forecast only under the pool it is about.** Patchboard keeps
-  history for your largest TrueNAS pool, but every pool showed that pool's
-  growth line and forecast. Now only the largest one does.
+- **Storage history stays with one pool.** Patchboard keeps storage history
+  for one pool, but every pool on the Server page showed it, and adding a
+  bigger pool, or TrueNAS missing a poll, could join two pools' numbers into
+  one line. The history now remembers which pool it follows and stays with
+  it while that pool exists. If the pool goes away, the history starts over
+  on the next one. The growth line and forecast show only under that pool,
+  on the Server page and in Monitor.
 
 ## 1.32.0 (2026-12-13)
 
