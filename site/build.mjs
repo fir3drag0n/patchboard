@@ -44,7 +44,7 @@ const GLYPH = {
 };
 const by = new Map(INTEGRATIONS.map((i) => [i.id, i]));
 const have = {};
-for (const f of readdirSync('site/icons')) { copyFileSync(`site/icons/${f}`, `${OUT}/icons/${f}`); have[f.replace(/\.\w+$/, '')] = f; }
+for (const f of readdirSync('site/icons')) { copyFileSync(`site/icons/${f}`, `${OUT}/icons/${f}`); const id = f.replace(/\.\w+$/, ''); if (have[id]) { console.error(`site: two icons for ${id} in site/icons`); process.exit(1); } have[id] = f; }
 const miss = INTEGRATIONS.filter((i) => !GLYPH[i.id] && !have[i.id]).map((i) => i.id);
 if (miss.length) { console.error(`site: no icon in site/icons for ${miss.join(', ')}`); process.exit(1); }
 // Width and height of a WebP or PNG, so every picture reserves its space before it loads.
