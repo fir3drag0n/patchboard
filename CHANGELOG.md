@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.32.0 (2026-12-13)
 
 - **A household device sees only what is pinned.** It could list every
   Home Assistant entity in the house, including locks, alarms and who is
