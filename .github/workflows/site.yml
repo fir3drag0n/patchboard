@@ -28,3 +28,4 @@ jobs:
         run: sleep 300
       - run: node site/lighthouse.mjs https://patchboard.run
       - run: node site/lighthouse.mjs https://patchboard.run/docker
+      - run: node site/lighthouse.mjs https://patchboard.run/integrations/truenas

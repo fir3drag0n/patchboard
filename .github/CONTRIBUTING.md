@@ -124,10 +124,11 @@ the user chose, and an audit entry.
 
 ## The site
 
-[patchboard.run](https://patchboard.run) is two static pages, the home page
-and `/docker`, built from this repository by `site/build.mjs`, with their
-styles in `site/site.css`. They share one head, header, footer and install
-block in that file. The integration list comes from `shared/integrations.ts`,
+[patchboard.run](https://patchboard.run) is three static pages, the home
+page, `/docker` and `/integrations/truenas`, built from this repository by
+`site/build.mjs`, with their styles in `site/site.css`. They share one head,
+header, footer and install block in that file, and every asset is addressed
+from the site root so a page in a folder finds it. The integration list comes from `shared/integrations.ts`,
 the pictures from `docs/screenshots`, the social images from `docs/brand` and
 the numbers from the changelog and the tests. A change to any of those
 changes the site.
