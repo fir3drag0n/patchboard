@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Sun and moon fits on any wall tablet.** On a tablet hung upright, the
+  moon drew over the sunrise and daylight times, and in German or Dutch the
+  long labels ran into the times beside them. The times now line up under
+  the longest label in any language, the card stacks the sun over the moon
+  when it is tall and narrow, and a long moon caption wraps under the moon.
+- **Wall boards are checked on upright tablets.** A new check opens every
+  wall layout at three landscape and three upright sizes, in English, German
+  at the large text size and Dutch, and fails on words that collide or leave
+  their card.
+
 ## 1.32.1 (2026-12-13)
 
 - **The demo says which version it runs.** Its label in the header reads

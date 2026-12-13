@@ -16536,17 +16536,19 @@ html.wall-swipe body {
   gap: 16px;
 }
 
+/* One grid for the three rows, so the times line up under the longest
+   label in any language (Sonnenuntergang, Zonsondergang) instead of a fixed
+   column the label runs past. */
 .sky-sun {
   display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px;
+  align-items: baseline;
   margin: 0;
 }
 
 .sky-sun div {
-  display: grid;
-  grid-template-columns: 8ch 1fr;
-  gap: 8px;
-  align-items: baseline;
+  display: contents;
 }
 
 .sky-sun dt {
@@ -20339,14 +20341,19 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   align-content: center;
 }
 
-.cell[data-filled][data-type='sky'] .sky-body { gap: clamp(12px, 5cqi, 64px); }
+/* The times take the width they need and the moon the rest, so a long
+   language wraps the moon's words instead of running the times under it. */
+.cell[data-filled][data-type='sky'] .sky-body { gap: clamp(12px, 5cqi, 64px); grid-template-columns: auto minmax(0, 1fr); }
+.cell[data-filled][data-type='sky'] .sky-moon svg { max-width: 100%; }
 .cell[data-filled][data-type='sky'] .sky-sun { gap: clamp(8px, 4cqh, 28px); }
-.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(6.5cqh, 4.4cqi), 24px); }
-.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(11cqh, 7cqi), 44px); white-space: nowrap; }
-.cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, 4.6cqh, 18px); }
+.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(6.5cqh, 3.4cqi), 24px); }
+.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(11cqh, 5.4cqi), 44px); white-space: nowrap; }
+.cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, min(4.6cqh, 2.8cqi), 18px); }
+/* The moon's name and caption wrap under it, so a long one ("19% verlicht, volle maan op 23 dec") doesn't widen the moon's column into the times. */
+.cell[data-filled][data-type='sky'] :is(.sky-moon-name, .sky-moon-sub) { max-width: 16ch; text-wrap: balance; }
 .cell[data-filled][data-type='sky'] .sky-moon { gap: clamp(2px, 1.5cqh, 10px); }
 .cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(50cqh, 28cqi), 220px); height: clamp(56px, min(50cqh, 28cqi), 220px); }
-.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(6.5cqh, 4.6cqi), 26px); }
+.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(6.5cqh, 3.6cqi), 26px); }
 
 /* Countdown: the days as large as the room allows, shared among however many there are. */
 .cell[data-filled][data-type='countdown'] .count-list { justify-content: center; }
@@ -20907,14 +20914,16 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
 /* A tall, narrow room (an upright tablet or e-ink panel): the sun's times
    over the moon, each with the full width, instead of side by side with the
    daylight note running into the moon's caption. Only where the room is tall
-   too: narrow and short (half of a small panel) has no height to stack into. */
+   too: narrow and short (half of a small panel) has no height to stack into.
+   .sky-body is the room itself, and a container query styles only what is
+   inside it, so the two halves each take both columns instead. */
 @container (max-width: 440px) and (max-aspect-ratio: 4 / 3) {
-  .cell[data-filled][data-type='sky'] .sky-body {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    align-content: center;
-    gap: clamp(16px, 6cqh, 48px);
+  .cell[data-filled][data-type='sky'] :is(.sky-sun, .sky-moon) {
+    grid-column: 1 / -1;
+    justify-self: center;
   }
+
+  .cell[data-filled][data-type='sky'] .sky-moon { margin-top: clamp(8px, 4cqh, 40px); }
 
   .cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(6cqh, 9cqi), 44px); }
   .cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(26cqh, 40cqi), 220px); height: clamp(56px, min(26cqh, 40cqi), 220px); }
