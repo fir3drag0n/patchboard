@@ -141,6 +141,14 @@ test('a household device may keep a list, set a thermostat, move a shade and mar
   assert.equal(allows('POST', '/api/chores/home/chores/extra'), false);
 });
 
+test('a household device never lists Home Assistant entities that are not pinned', () => {
+  const allows = h.householdAllows;
+  // Every entity in the house, locks, alarms and who is home included: only a widget's settings need it.
+  assert.equal(allows('GET', '/api/ha/entities'), false);
+  // The pinned sensors' history stays: the server filters it to what a board shows.
+  assert.equal(allows('GET', '/api/ha/history'), true);
+});
+
 test('a household device sees the car and its drawings but never commands it', () => {
   const allows = h.householdAllows;
   assert.equal(allows('GET', '/api/car-art/model3-2017/side.webp'), true);

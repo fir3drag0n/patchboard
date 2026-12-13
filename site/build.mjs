@@ -74,7 +74,11 @@ const releases = (readFileSync('CHANGELOG.md', 'utf8').match(/^## \d/gm) ?? []).
 const tests = readdirSync('server/test').filter((f) => f.endsWith('.test.ts')).reduce((n, f) => n + (readFileSync(`server/test/${f}`, 'utf8').match(/^\s*test\(/gm) ?? []).length, 0);
 const languages = 1 + readdirSync('web/i18n').filter((f) => f.endsWith('.json')).length;
 let stars = 0;
-if (!CHECK) try { stars = (await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard', { signal: AbortSignal.timeout(8000) })).json()).stargazers_count ?? 0; } catch {}
+if (!CHECK) try {
+  // Only a whole number from GitHub's answer reaches the page.
+  const n = Number((await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard', { signal: AbortSignal.timeout(8000) })).json()).stargazers_count);
+  stars = Number.isSafeInteger(n) && n > 0 ? n : 0;
+} catch {}
 const GH = '<svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.170-.89-1.170-.73-.5.06-.49.06-.49.8.06 1.230.83 1.230.83.71 1.220 1.870.87 2.330.66.07-.52.28-.87.5-1.070-1.780-.2-3.640-.89-3.640-3.950 0-.87.31-1.590.82-2.150-.08-.2-.36-1.020.08-2.120 0 0 .67-.21 2.2.82a7.600 7.600 0 0 1 4 0c1.530-1.040 2.200-.82 2.200-.82.44 1.100.16 1.920.08 2.120.51.56.82 1.270.82 2.150 0 3.070-1.870 3.750-3.650 3.950.29.25.54.73.54 1.480v2.190c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>';
 const starChip = stars ? `<span class="chip">\u2605 ${stars}</span>` : '';
 // Sources flowing into the mark: one line per category, drawn once.

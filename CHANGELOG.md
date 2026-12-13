@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A household device sees only what is pinned.** It could list every
+  Home Assistant entity in the house, including locks, alarms and who is
+  home, through the route the widget settings use. The server now refuses
+  that route to a household device. Reported privately as
+  GHSA-whrj-4hjf-7p2c.
 - **Arrange in six more languages.** The arrange bar, More, each card's
   controls and New board now follow the language set in Settings, Look.
   So do the layouts under Start over.

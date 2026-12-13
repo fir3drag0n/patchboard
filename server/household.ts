@@ -202,7 +202,6 @@ const READS = new Set([
   '/api/snapshot',
   '/api/events',
   '/api/feeds',
-  '/api/ha/entities',
   '/api/ha/history',
   '/api/self/releases',
   '/api/appearance',
@@ -212,6 +211,8 @@ const READS = new Set([
   '/api/appstats',
   '/api/uptime',
   '/api/history',
+  // Not /api/ha/entities: that lists every Home Assistant entity, pinned or
+  // not, for a widget's settings, which a household device never opens.
   // Warning and error lines only, masked: the Monitor page's feed.
   '/api/monitor/feed',
 ]);
