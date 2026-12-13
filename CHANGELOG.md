@@ -7,6 +7,13 @@
   edges. Android gets its own maskable icon with the mark at 82.5%, so a
   launcher that crops icons to a circle keeps all of it. The bare mark on a
   browser tab stays as it was.
+- **Wall cameras and posters make room on a short screen.** On a wall board
+  with little room left at the bottom, the Cameras card gave its pictures
+  too little height and pushed the list of recent events below the screen.
+  It now hides that list when the pictures would otherwise be too small to
+  read. The Recently added shelf drops its captions and draws its posters
+  smaller before it pushes anything off the screen. The captions stay for
+  screen readers.
 
 ## 1.32.2 (2026-12-13)
 

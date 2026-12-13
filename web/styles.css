@@ -13455,6 +13455,11 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 
 /* Fit may make artwork smaller, while retaining the complete horizontal row. */
 .cell[data-type='recent'] .posters .poster { width: min(100%, calc(var(--fit-poster-height, 9999px) * 2 / 3)); max-height: var(--fit-poster-height, none); margin-inline: auto; }
+/* A wall shelf whose posters are as small as they go and still too tall: the titles
+   step aside for screen readers only, and the posters, titled in their art, stay. */
+.cell[data-type='recent'][data-bare] :is(.poster-title, .poster-sub) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* A wall camera card with no room for today's list under pictures worth seeing. */
+[data-tight] > .cam-grid ~ * { display: none; }
 
 .cell[data-type='recent'] .poster-type { padding: clamp(6px, calc(var(--fit-poster-height, 280px) / 20), 14px); }
 .cell[data-type='recent'] .poster-type span { overflow-wrap: anywhere; font-size: clamp(11px, calc(var(--fit-poster-height, 285px) / 15), 19px); }

@@ -35,6 +35,8 @@ function inspect() {
   const bad = [];
   const shown = (e) => {
     if (e.closest('.sr-only')) return false;
+    // Kept for screen readers only, the way .sr-only does it.
+    for (let a = e; a; a = a.parentElement) if (getComputedStyle(a).clipPath === 'inset(50%)') return false;
     const s = getComputedStyle(e);
     return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05 && e.getClientRects().length > 0;
   };

@@ -297,9 +297,11 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
  * wall board, which nobody scrolls, where the lists stay short. Starts over when
  * the window's size changes or the board is saved.
  */
-function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false): { trim: Record<string, number>; posters: Record<string, number>; over: number } {
+function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false): { trim: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; over: number } {
   const [trim, setTrim] = useState<Record<string, number>>({});
   const [posters, setPosters] = useState<Record<string, number>>({});
+  /** Wall shelves whose posters are at their smallest and whose titles step aside. */
+  const [bare, setBare] = useState<Record<string, true>>({});
   /** Pixels still past the window once nothing more can be trimmed. */
   const [over, setOver] = useState(0);
   /** Trimmed as far as it goes and still too tall: stop, and show lists whole. */
@@ -318,6 +320,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   useEffect(() => {
     setTrim({});
     setPosters({});
+    setBare({});
     setOver(0);
     setGaveUp(false);
     lastCut.current = null;
@@ -347,6 +350,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       room = next;
       setTrim({});
       setPosters({});
+      setBare({});
       setOver(0);
       setGaveUp(false);
       lastCut.current = null;
@@ -454,12 +458,25 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       }
       // Keep every item in a horizontal shelf. When rows alone cannot fit,
       // reduce artwork size with its aspect ratio intact, never its count.
+      // A wall shelf whose titles have gone can take its posters down to 64px.
+      const least = (id?: string) => (wall && id && bare[id] ? 64 : 96);
       for (const low of over) {
-        const shelf = cells.find((x) => x.w?.type === 'recent' && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && (x.c.querySelector('.posters .poster')?.getBoundingClientRect().height ?? 0) > 97);
+        const shelf = cells.find((x) => x.w?.type === 'recent' && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && (x.c.querySelector('.posters .poster')?.getBoundingClientRect().height ?? 0) > least(x.w.id) + 1);
         const art = shelf?.c.querySelector('.posters .poster')?.getBoundingClientRect();
         if (shelf?.w && art) {
-          setPosters((p) => ({ ...p, [shelf.w!.id]: Math.max(96, Math.floor(art.height - (low.r.bottom - floor) - 4)) }));
+          setPosters((p) => ({ ...p, [shelf.w!.id]: Math.max(least(shelf.w!.id), Math.floor(art.height - (low.r.bottom - floor) - 4)) }));
           return;
+        }
+      }
+      // Nobody scrolls a wall: a shelf at its smallest posters that still runs past the
+      // screen lets its titles go, and keeps the posters, which carry their titles in the art.
+      if (wall) {
+        for (const low of over) {
+          const shelf = cells.find((x) => x.w?.type === 'recent' && !bare[x.w.id] && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && x.c.querySelector('.posters .poster-title'));
+          if (shelf?.w) {
+            setBare((b) => ({ ...b, [shelf.w!.id]: true }));
+            return;
+          }
         }
       }
       setOver(over.length ? Math.round(over[0].r.bottom - floor) : 0);
@@ -491,10 +508,10 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
     };
-  }, [on, el, widgets, trim, posters, gaveUp, arranging, wall]);
-  if (!on) return { trim: {}, posters: {}, over: 0 };
+  }, [on, el, widgets, trim, posters, bare, gaveUp, arranging, wall]);
+  if (!on) return { trim: {}, posters: {}, bare: {}, over: 0 };
   // Nobody scrolls a wall: lists stay at their shortest there, so as much of the board as can be is on screen.
-  return gaveUp && !wall ? { trim: {}, posters: {}, over } : { trim, posters, over };
+  return gaveUp && !wall ? { trim: {}, posters: {}, bare: {}, over } : { trim, posters, bare, over };
 }
 
 /** Align close-sized reading/calendar cards without adding more than 48px. */
@@ -679,7 +696,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   const cols = boardW ? Math.min(chosen, Math.max(1, Math.floor((boardW + GAP_PX) / (MIN_COLUMN_PX + GAP_PX)))) : chosen;
   /** One column's width as drawn, for previews at the size they'll be on this board. */
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
-  const { trim, posters, over } = useFit(!!shown?.fit && cols > 1, boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall);
+  const { trim, posters, bare, over } = useFit(!!shown?.fit && cols > 1, boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall);
   useWallFill(!!shown?.wall && !!shown?.fit && cols > 1 && !editing, boardEl);
   const alignedHeights = useListCardAlignment(boardEl, shown?.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') ?? '');
   const short = over;
@@ -954,6 +971,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             chosen={chosen}
             limit={trim[w.id]}
             posterHeight={posters[w.id]}
+            bare={bare[w.id]}
             alignedHeight={alignedHeights[w.id]}
             onMove={(from, to) => {
               if (!peers[from] || !peers[to]) return;
@@ -1142,6 +1160,8 @@ function Cell(props: {
   /** Items shown when fitting the window trimmed this widget. */
   limit?: number;
   posterHeight?: number;
+  /** A wall shelf showing its posters without titles. */
+  bare?: boolean;
   alignedHeight?: number;
   children: ReactNode;
   onMove: (from: number, to: number) => void;
@@ -1201,6 +1221,7 @@ function Cell(props: {
       className={`cell ${props.dragging ? 'is-dragging' : ''} ${resizing ? 'is-resizing' : ''} ${w.config?.view ? `is-${w.config.view}` : ''}`}
       data-span={props.span}
       data-type={w.type}
+      data-bare={props.bare ? '' : undefined}
       id={`w-${w.id}`}
       style={{ gridRowEnd: `span ${rows}`, gridColumn: pinned ? `${Math.max(1, Math.min(w.column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
     >

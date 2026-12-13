@@ -197,30 +197,48 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
     const body = ul?.closest<HTMLElement>('.cell-body');
     if (!ul || !cell || !body || !count) return;
     const GAP = 8;
+    const wrap = ul.parentElement!;
+    // Today's list as last seen on screen, for deciding whether it can come back.
+    let list = 0;
     const fit = () => {
       const fill = parseFloat(cell.style.getPropertyValue('--fill'));
       if (cell.dataset.filled === undefined || !fill) {
         ul.style.removeProperty('grid-template-columns');
         ul.style.removeProperty('justify-content');
+        delete wrap.dataset.tight;
         return;
       }
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
       const b = body.getBoundingClientRect();
       const g = ul.getBoundingClientRect();
       // Whatever sits under the grid (today's list) keeps its room.
-      const siblings = [...ul.parentElement!.children];
+      const siblings = [...wrap.children];
       const after = siblings.slice(siblings.indexOf(ul) + 1) as HTMLElement[];
-      const below = after.reduce((n, el) => n + el.offsetHeight, 0) + (after.length ? 16 : 0);
-      const room = fill - (g.top - b.top) / zoom - parseFloat(getComputedStyle(body).paddingBottom) - below;
+      if (wrap.dataset.tight === undefined) list = after.reduce((n, el) => n + el.offsetHeight, 0) + (after.length ? 16 : 0);
       const width = ul.clientWidth;
-      let best = { cols: 1, w: 0 };
-      for (let cols = 1; cols <= count; cols++) {
-        const rows = Math.ceil(count / cols);
-        const w = Math.min((width - GAP * (cols - 1)) / cols, ((room - GAP * (rows - 1)) / rows) * (16 / 9));
-        if (w > best.w) best = { cols, w };
+      const enough = Math.min(width, 200);
+      const layout = (below: number) => {
+        const room = fill - (g.top - b.top) / zoom - parseFloat(getComputedStyle(body).paddingBottom) - below;
+        let best = { cols: 1, w: 0 };
+        for (let cols = 1; cols <= count; cols++) {
+          const rows = Math.ceil(count / cols);
+          const w = Math.min((width - GAP * (cols - 1)) / cols, ((room - GAP * (rows - 1)) / rows) * (16 / 9));
+          if (w > best.w) best = { cols, w };
+        }
+        return best;
+      };
+      let best = layout(list);
+      // On a wall the pictures come first: when today's list leaves them too small to
+      // look at, the list gives up its room, as it does in Large frames. Left to wrap at
+      // their own size, the pictures ran the card past the bottom of the screen.
+      const tight = best.w < enough && list > 0 && layout(0).w >= enough;
+      if (tight) best = layout(0);
+      if (tight !== (wrap.dataset.tight !== undefined)) {
+        if (tight) wrap.dataset.tight = '';
+        else delete wrap.dataset.tight;
       }
       // Too little room for pictures worth looking at: let them wrap at their own size.
-      if (best.w < Math.min(width, 200)) {
+      if (best.w < enough) {
         ul.style.removeProperty('grid-template-columns');
         ul.style.removeProperty('justify-content');
         return;
@@ -237,7 +255,11 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
     const mo = new MutationObserver(fit);
     mo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-filled'] });
     fit();
-    return () => (ro.disconnect(), mo.disconnect());
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      delete wrap.dataset.tight;
+    };
   }, [grid, count]);
 }
 
