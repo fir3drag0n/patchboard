@@ -124,11 +124,17 @@ the user chose, and an audit entry.
 
 ## The site
 
-[patchboard.run](https://patchboard.run) is one static page built from this
-repository by `site/build.mjs`, with its styles in `site/site.css`. The
-integration list comes from `shared/integrations.ts`, the pictures from
-`docs/screenshots` and the numbers from the changelog and the tests. A
-change to any of those changes the site.
+[patchboard.run](https://patchboard.run) is two static pages, the home page
+and `/docker`, built from this repository by `site/build.mjs`, with their
+styles in `site/site.css`. They share one head, header, footer and install
+block in that file. The integration list comes from `shared/integrations.ts`,
+the pictures from `docs/screenshots`, the social images from `docs/brand` and
+the numbers from the changelog and the tests. A change to any of those
+changes the site.
+
+Each integration's icon is a file in `site/icons` named after its id, such as
+`truenas.svg` or `qbit.png`, drawn to read on the dark page. The build stops
+when an integration has no icon or has two.
 
 `npm run site` builds it into `site/dist`, which Git ignores. `npm run
 site:check` builds it without the network and checks the page against the
