@@ -12,6 +12,9 @@
   new room. A new check watches the main pages at eight screen sizes in
   every density with scrollbars showing, and Home at every height from 600
   to 1380, and fails on a page that keeps moving.
+- **Arrange buttons stay 44 pixels at the compact density.** On a touch
+  screen the move and size buttons came out 40 pixels square, because the
+  compact density shrinks the page to 90%.
 - **Sun and moon fits on any wall tablet.** On a tablet hung upright, the
   moon drew over the sunrise and daylight times, and in German or Dutch the
   long labels ran into the times beside them. The times now line up under

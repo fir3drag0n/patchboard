@@ -13428,11 +13428,12 @@ html[data-eink] .route-error-text {
 }
 
 .cell-tools button { scroll-margin-block: 100px 220px; }
-/* Touch: the arrange controls are real 44px targets, and Remove keeps its distance from Settings. */
+/* Touch: the arrange controls are real 44px targets, and Remove keeps its distance from Settings.
+   The compact density zooms the page to 90%, so the size divides that back out. */
 @media (pointer: coarse) {
   .cell-tools { gap: 8px; }
   .cell-sizes { gap: 4px; }
-  .cell-sizes button, .cell-btn { min-width: 44px; min-height: 44px; font-size: 14px; }
+  .cell-sizes button, .cell-btn { min-width: max(44px, calc(44px / var(--zoom))); min-height: max(44px, calc(44px / var(--zoom))); font-size: 14px; }
   .cell-remove { margin-left: 8px; }
 }
 /* On paper the arrange bar is an outlined strip over its card. */
