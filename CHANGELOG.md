@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.32.1 (2026-12-13)
 
 - **The demo says which version it runs.** Its label in the header reads
-  Demo 1.32.0 · Install and goes to the install steps on patchboard.run,
+  Demo 1.32.1 · Install and goes to the install steps on patchboard.run,
   so you can tell at a glance whether the hosted demo is current.
 - **Storage history stays with one pool.** Patchboard keeps storage history
   for one pool, but every pool on the Server page showed it, and adding a
