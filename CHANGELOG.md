@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The demo says which version it runs.** Its label in the header reads
+  Demo 1.32.0 · Install and goes to the install steps on patchboard.run,
+  so you can tell at a glance whether the hosted demo is current.
+
 ## 1.32.0 (2026-12-13)
 
 - **A household device sees only what is pinned.** It could list every

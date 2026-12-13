@@ -430,8 +430,8 @@ export function Shell() {
         )}
         <div className="topbar-end">
           {snap?.demo && (
-            <a className="pill demo-pill" href="https://patchboard.run/#install" target="_blank" rel="noreferrer" title={t('Sample data. Install Patchboard from patchboard.run.')}>
-              {t('Demo data')}
+            <a className="pill demo-pill" href="https://patchboard.run/#install" target="_blank" rel="noreferrer" title={t('Patchboard {version} with sample data. Install it from patchboard.run.', { version: snap.self?.version ?? '' })}>
+              {t('Demo {version} · Install', { version: snap.self?.version ?? '' })}
             </a>
           )}
           {household ? (
