@@ -16,6 +16,9 @@
   a panel that ran past the bottom of the screen and under the tab bar. It
   now ends above the tab bar and scrolls inside, so every alert can be
   reached.
+- **Four Home Assistant tiles keep an even grid.** A Home Assistant card
+  with four tiles shows them four across, two by two or one above another,
+  and no longer leaves one tile alone under a row of three.
 - **Wall boards fit small tablets at every text size.** A wall board too
   tall for its screen now gives way a step at a time, each only while it
   still runs past the bottom: less room between and inside the cards, a Home

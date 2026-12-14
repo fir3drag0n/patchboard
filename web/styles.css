@@ -8805,6 +8805,13 @@ a.date:hover {
   gap: 8px;
 }
 
+/* Four tiles go four across, two by two or one above another, never three
+   and one left alone on a row: a quarter of the card when a tile still gets
+   its 132px, else half, else all of it (each huge multiplier picks one side). */
+.ha-grid:has(> li:nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fill, minmax(max(calc(25% - 6px), min(max(calc(50% - 4px), min(100%, calc((132px - (50% - 4px)) * 9999))), calc((132px - (25% - 6px)) * 9999))), 1fr));
+}
+
 .ha-act {
   display: grid;
   gap: 2px;
