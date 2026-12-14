@@ -15313,6 +15313,9 @@ a.req-title:hover {
   box-shadow: var(--float-shadow);
   font-size: 13px;
   line-height: 1.35;
+  /* Home.tsx caps its height at the room under the link. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Tablet widths: the status card spans the page and the link may sit

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The header's other alerts stay on a small screen.** Opening "N more"
+  on a small phone at the large text size, or on a phone on its side, made
+  a panel that ran past the bottom of the screen and under the tab bar. It
+  now ends above the tab bar and scrolls inside, so every alert can be
+  reached.
 - **Wall boards fit small tablets at every text size.** A wall board too
   tall for its screen now gives way a step at a time, each only while it
   still runs past the bottom: less room between and inside the cards, a Home

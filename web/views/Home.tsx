@@ -418,6 +418,39 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
       document.removeEventListener('pointerdown', onDown, true);
     };
   }, [all]);
+  // The panel ends above the phone's tab bar, or the bottom of the screen,
+  // and scrolls inside when the rest run longer than the room under the
+  // link, as on a small phone at the large text size or on its side. With
+  // less than 160px left, the page scrolls to give it that much.
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!all || !el) return;
+    // The page can scroll while it is open, and the panel moves with it, so
+    // it fits again then, without scrolling the page itself.
+    const fit = (first = false) => {
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const tabs = document.querySelector<HTMLElement>('nav.nav');
+      const bar = tabs && getComputedStyle(tabs).position === 'fixed' ? tabs.getBoundingClientRect().top : Infinity;
+      const end = Math.min(window.innerHeight, bar > window.innerHeight / 2 ? bar : Infinity);
+      const keep = el.scrollTop;
+      el.style.maxHeight = '';
+      let room = end - el.getBoundingClientRect().top - 12;
+      if (first && room < 160 && el.getBoundingClientRect().height > room) {
+        window.scrollBy(0, 160 - room);
+        room = end - el.getBoundingClientRect().top - 12;
+      }
+      el.style.maxHeight = `${Math.floor(Math.max(room, first ? 160 : 0) / zoom)}px`;
+      el.scrollTop = keep;
+    };
+    const again = () => fit();
+    fit(true);
+    window.addEventListener('resize', again);
+    window.addEventListener('scroll', again, { passive: true });
+    return () => {
+      window.removeEventListener('resize', again);
+      window.removeEventListener('scroll', again);
+    };
+  }, [all]);
   if (!list.length) return null;
   const notes = hidden.filter((a) => a.level === 'info').length;
   const problems = hidden.length - notes;
