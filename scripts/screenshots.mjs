@@ -107,10 +107,15 @@ async function context(browser, opts, appearance) {
 const WALLS = ['wall-clock', 'wall-markets', 'wall-house', 'wall-cameras', 'wall-media', 'wall-car'];
 async function makeWalls(page) {
   const made = {};
+  // The demo comes with a Car wall of its own; one board to a name.
+  await page.evaluate(async () => {
+    const { boards } = await (await fetch('/api/boards')).json();
+    for (const b of boards.filter((b) => b.name === 'Car')) await fetch(`/api/boards/${b.id}`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
+  });
   for (const id of WALLS) {
     const st = STARTERS.find((s) => s.id === id);
     // A new house wall leaves its Home Assistant card for you to fill; the picture shows it filled.
-    const ha = 'light.living_room,light.porch,lock.front_door,cover.garage_door';
+    const ha = 'light.living_room,light.kitchen,light.porch,scene.movie_night,lock.front_door,cover.garage_door';
     const widgets = st.board.widgets.map((w) => (w.type === 'homeassistant' ? { ...w, config: { ...w.config, entities: ha } } : w));
     made[id] = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, { ...st.board, widgets, name: st.name.replace('Wall: ', '').replace(/^./, (c) => c.toUpperCase()) });
   }
@@ -145,25 +150,25 @@ async function wallSet(browser) {
       return ctx.newPage();
     };
     try {
-      const desk = await browser.newContext();
+      const desk = await browser.newContext({ deviceScaleFactor: 2, colorScheme: 'dark' });
       opened.push(desk);
       await desk.clock.setFixedTime(time);
       const admin = await desk.newPage();
       await admin.goto(s.base + '/');
-      const { link, view } = await makeWalls(admin);
+      const { link, view, made, device } = await makeWalls(admin);
       await view({ dim });
       await take(async (viewport) => {
         const p = await tablet(viewport);
         await p.goto(s.base + link);
         await settle(p, 3500);
         return p;
-      });
+      }, { admin, view, made, device });
     } finally {
       await Promise.all(opened.map((c) => c.close()));
       await s.stop();
     }
   };
-  await at(day, null, async (open) => {
+  await at(day, null, async (open, { admin, view, made, device }) => {
     const wp = await open({ width: 960, height: 600 });
     await shoot(wp, 'wall-clock');
     for (const id of [...WALLS.slice(1), 'wall-monitor']) {
@@ -172,6 +177,25 @@ async function wallSet(browser) {
       await shoot(wp, id);
     }
     await shoot(await open({ width: 768, height: 1024 }), 'wall-portrait');
+    // Settings, Devices for the site, beside the Monitor picture: the same
+    // tablet, opened and on, set to open on Monitor, framed from the Devices
+    // heading to the end of its Screen settings at 16 by 10.
+    await view({ opens: '/monitor', pages: [`/b/${made['wall-clock']}`, `/b/${made['wall-house']}`], rotate: 120, dim: '22-7', tint: 'color' });
+    await admin.setViewportSize({ width: 1280, height: 1000 });
+    await admin.goto(`${new URL(admin.url()).origin}/settings?tab=devices&device=${device}`);
+    await settle(admin, 1500);
+    const clip = await admin.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const head = box(document.querySelector('.devices').closest('section').querySelector('h2, h3'));
+      const parts = document.querySelectorAll('.device-editor .device-part');
+      const end = box(parts[1]).bottom;
+      const right = Math.max(...[...document.querySelectorAll('.device-editor .device-part, .device-head')].map((el) => box(el).right));
+      const x = Math.max(0, head.left - 24), y = head.top - 24;
+      let height = end - y + 24, width = height * 1.6;
+      if (width < right - x + 24) { width = right - x + 24; height = width / 1.6; }
+      return { x, y: y + scrollY, width: Math.round(width), height: Math.round(height) };
+    });
+    await shoot(admin, 'wall-settings', { clip, fullPage: true });
   });
   // Under the device's dimming, the 22 to 7 hours.
   await at(late, '22-7', async (open) => shoot(await open({ width: 960, height: 600 }), 'wall-night'));

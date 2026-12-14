@@ -19,6 +19,12 @@
 - **Four Home Assistant tiles keep an even grid.** A Home Assistant card
   with four tiles shows them four across, two by two or one above another,
   and no longer leaves one tile alone under a row of three.
+- **The wall pictures agree with each other.** `npm run screenshots --
+  --walls` takes the wall boards alone, from demos whose clock stands still
+  at 4:18 PM and at 11:40 PM, so the clocks, the forecast and the dimming
+  match from one picture to the next. It adds the Monitor page and Settings,
+  Devices with the tablet on, and the house wall shows six Home Assistant
+  tiles.
 - **Wall boards fit small tablets at every text size.** A wall board too
   tall for its screen now gives way a step at a time, each only while it
   still runs past the bottom: less room between and inside the cards, a Home
