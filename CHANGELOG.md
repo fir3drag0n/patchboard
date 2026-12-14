@@ -9,7 +9,8 @@
   its restart count and its list of changes no longer fill with resets. The
   log names each scheduled reset, and a demo server that stops on its own
   is logged as a failure and started again; three in ten minutes stop the
-  container. The data folder is emptied only when the demo found it empty.
+  container. The data folder is emptied only when the demo found it empty,
+  and a server that is not a demo takes the demo's mark off its folder.
 - **The header's other alerts stay on a small screen.** Opening "N more"
   on a small phone at the large text size, or on a phone on its side, made
   a panel that ran past the bottom of the screen and under the tab bar. It

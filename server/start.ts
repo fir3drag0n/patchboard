@@ -21,6 +21,11 @@ const demo = env.DEMO === '1' || env.DEMO === 'true';
 const minutes = Math.max(0, Math.min(24 * 60, Number(env.DEMO_RESET_MINUTES) || 0));
 
 if (!demo || !minutes) {
+  // A folder this server now keeps is no longer a demo's to empty, even if
+  // a demo once marked it.
+  try {
+    if (!demo) rmSync(join(resolve(env.DATA_DIR ?? './data'), '.patchboard-demo'), { force: true });
+  } catch {}
   await import('./index.ts');
 } else {
   supervise(minutes);

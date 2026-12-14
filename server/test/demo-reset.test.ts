@@ -77,3 +77,16 @@ test('a demo pointed at data it did not write never resets or deletes it', { ski
     await stop(proc);
   }
 });
+
+test('a server that is not a demo takes a demo’s mark off its folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-reset-'));
+  writeFileSync(join(dir, '.patchboard-demo'), 'old');
+  const port = 3275 + Math.floor(Math.random() * 5);
+  const proc = spawn(process.execPath, ['server/start.ts'], { env: { ...process.env, DEMO: '', DEMO_RESET_MINUTES: '', DATA_DIR: dir, PORT: String(port) }, stdio: 'ignore' });
+  try {
+    assert.ok(await until(async () => (await fetch(`http://127.0.0.1:${port}/healthz`)).ok, 30_000), 'the server answers');
+    assert.ok(!existsSync(join(dir, '.patchboard-demo')));
+  } finally {
+    proc.kill('SIGKILL');
+  }
+});
