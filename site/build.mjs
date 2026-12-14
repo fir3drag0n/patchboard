@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { INTEGRATIONS, CATEGORIES } from '../shared/integrations.ts';
+import { checkBuild, pagesIn, ORIGIN } from './check.mjs';
 const CHECK = process.argv.includes('--check');
 const OUT = CHECK ? mkdtempSync(join(tmpdir(), 'pb-site-')).replace(/\\/g, '/') : (process.argv[2] ?? 'site/dist');
 for (const d of ['', '/img', '/icons', '/fonts']) mkdirSync(OUT + d, { recursive: true });
@@ -113,7 +114,6 @@ let changed = '';
 try {
   if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() === 'false') changed = execFileSync('git', ['log', '-1', '--format=%cs', '--', 'site', 'shared/integrations.ts', 'docs/screenshots', 'docs/brand', 'CHANGELOG.md'], { encoding: 'utf8' }).trim();
 } catch {}
-writeFileSync(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/docker', '/integrations/truenas'].map((u) => `<url><loc>https://patchboard.run${u}</loc>${changed ? `<lastmod>${changed}</lastmod>` : ''}</url>`).join('')}</urlset>\n`);
 // A plain-text summary for assistants that read llms.txt.
 writeFileSync(`${OUT}/llms.txt`, `# Patchboard\n\n> ${DESC}\n\nVersion ${VERSION}. License AGPL-3.0. No account, no telemetry, no paid version.\n\n## Install\n\n    mkdir patchboard && cd patchboard\n    curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/docker-compose.yml -o docker-compose.yml\n    docker compose up -d\n\nThen open http://your-server:3200. A demo with sample data runs at https://demo.patchboard.run.\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n\n## Integrations (${N})\n\n${CATEGORIES.map(([name, ids]) => `- ${name}: ${ids.map((id) => by.get(id)?.name).filter(Boolean).join(', ')}`).join('\n')}\n\n## Links\n\n- [Source](https://github.com/sourpatchdad/patchboard)\n- [Tour](https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md)\n- [Integrations and how to connect each](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md)\n- [Configuration](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md)\n- [Security](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md)\n- [Changelog](https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md)\n`);
 writeFileSync(`${OUT}/404.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found: Patchboard</title><link rel="icon" href="/favicon.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0c0b;color:#e8e7e4;font:17px/1.55 system-ui,sans-serif;text-align:center}h1{font-size:28px;margin:0 0 8px;color:#f8f7f5}a{color:#6ea8fe}</style></head><body><main><h1>This page does not exist.</h1><p><a href="/">Go to patchboard.run</a></p></main></body></html>`);
@@ -228,6 +228,10 @@ ${COMMON_JS}
 </script></body></html>`;
 mkdirSync(`${OUT}/integrations`, { recursive: true });
 writeFileSync(`${OUT}/integrations/truenas.html`, rooted(truenas));
+// The sitemap lists every page written above that a search engine may index,
+// so a new page joins it by being built.
+const listed = pagesIn(OUT).filter(([, page]) => !/<meta name="robots" content="[^"]*noindex/.test(page)).map(([route]) => route);
+writeFileSync(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${listed.map((u) => `<url><loc>${ORIGIN}${u}</loc>${changed ? `<lastmod>${changed}</lastmod>` : ''}</url>`).join('')}</urlset>\n`);
 if (CHECK) {
   const wrong = [];
   if (!html.includes(`<h2>${N} integrations</h2>`)) wrong.push('the integrations heading does not carry the count');
@@ -235,20 +239,12 @@ if (CHECK) {
   const intDoc = readFileSync('docs/INTEGRATIONS.md', 'utf8');
   for (const i of INTEGRATIONS) if (!intDoc.includes(`<a id="${i.id}"></a>`)) wrong.push(`docs/INTEGRATIONS.md has no anchor for ${i.id}`);
   for (const [label, n] of [['releases', releases], ['tests', tests], ['languages', languages]]) if (!(n > 0)) wrong.push(`no ${label} counted`);
-  for (const [name, page, desc] of [['/', html, DESC], ['/docker', docker, DOCKER_DESC], ['/integrations/truenas', truenas, TRUENAS_DESC]]) {
-    if (/href="#"/.test(page)) wrong.push(`${name}: a link goes nowhere`);
-    for (const m of page.matchAll(/href="#([\w-]+)"/g)) if (!page.includes(`id="${m[1]}"`)) wrong.push(`${name}: #${m[1]} points at nothing on the page`);
-    for (const m of page.matchAll(/href="\/([\w/-]+)(#[\w-]+)?"/g)) if (!existsSync(`${OUT}/${m[1]}.html`)) wrong.push(`${name}: /${m[1]} is not a page`);
-    for (const m of page.matchAll(/href="\/#([\w-]+)"/g)) if (!html.includes(`id="${m[1]}"`)) wrong.push(`${name}: /#${m[1]} points at nothing on Home`);
-    try { JSON.parse(page.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]); } catch { wrong.push(`${name}: the structured data does not parse`); }
-    if (!/<title>[^<]{30,70}<\/title>/.test(page)) wrong.push(`${name}: the title is not 30 to 70 characters`);
-    if (desc.length > 220) wrong.push(`${name}: the description is over 220 characters`);
-    if ((page.match(/<h1[ >]/g) ?? []).length !== 1) wrong.push(`${name}: not exactly one h1`);
-  }
+  // Tags, links, anchors, assets, structured data and the sitemap, on every
+  // page in the build (site/check.mjs).
+  wrong.push(...checkBuild(OUT).wrong);
   // Each Copy button takes the commands in its own block, not a word from the sentence above them.
   for (const run of (html + docker + truenas).split('<div class="run">').slice(1)) if (!/<pre><code>(docker|mkdir) /.test(run)) wrong.push('a Copy button has no command block to copy');
   if (!html.includes("querySelector('pre code')")) wrong.push('Copy does not read the command block');
-  for (const [name, page] of [['/', html], ['/docker', docker], ['/integrations/truenas', truenas]]) if (/(?:src|srcset|href)="(?:img|icons|fonts|favicon)/.test(rooted(page))) wrong.push(`${name}: an asset is addressed relative to the page`);
   if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
   console.log(`site: ${N} integrations, ${releases} releases, ${tests} tests, ${languages} languages; every integration is on the page.`);
 } else console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'of', N);

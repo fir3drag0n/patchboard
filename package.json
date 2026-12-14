@@ -24,6 +24,7 @@
     "site": "node --disable-warning=ExperimentalWarning site/build.mjs",
     "site:lighthouse": "node site/lighthouse.mjs",
     "site:check": "node --disable-warning=ExperimentalWarning site/build.mjs --check",
+    "site:live": "node --disable-warning=ExperimentalWarning site/build.mjs && node site/check.mjs https://patchboard.run site/dist",
     "car-art": "node scripts/make-car-art.mjs",
     "docs": "node --disable-warning=ExperimentalWarning scripts/gen-docs.ts",
     "release:check": "node scripts/release-check.ts",
