@@ -26,9 +26,13 @@ jobs:
       - name: Wait for Cloudflare to deploy the push
         if: github.event_name == 'push'
         run: sleep 300
-      - run: node site/lighthouse.mjs https://patchboard.run
-      - run: node site/lighthouse.mjs https://patchboard.run/docker
-      - run: node site/lighthouse.mjs https://patchboard.run/integrations/truenas
+      # Each page in the live sitemap, so a new page is checked without being listed here.
+      - name: Lighthouse on every page in the sitemap
+        run: |
+          set -o pipefail
+          pages=$(curl -fsS https://patchboard.run/sitemap.xml | grep -o '<loc>[^<]*' | cut -c6-)
+          test -n "$pages"
+          for page in $pages; do node site/lighthouse.mjs "$page"; done
 
   # Every page the build makes, as patchboard.run serves it: status codes,
   # redirects from the other names, social images, browser errors and other
