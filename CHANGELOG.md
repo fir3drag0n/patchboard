@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The weather chart keeps its temperatures clear of sunrise and sunset.**
+  On the full-screen weather display, a temperature written above the line
+  could run into the sunrise or sunset label over the chart, most often in
+  a longer language or at the large text size. A temperature that would
+  touch one is now written under the line at its own hour.
 - **A new app icon, drawn as clean vectors.** The P is the same shape,
   redrawn with crisp edges and given more room on its square. Android gets
   its own maskable icon with the mark drawn smaller, so a launcher that crops

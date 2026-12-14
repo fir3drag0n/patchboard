@@ -19868,6 +19868,10 @@ html[data-eink] .media-lib-row {
   white-space: nowrap;
 }
 
+.wd-pt[data-below] {
+  transform: translate(-50%, 25%);
+}
+
 .wd-pt b {
   font-size: calc(1.5 * var(--u));
   font-weight: 500;
