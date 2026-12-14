@@ -4,6 +4,7 @@
 // README.md and docs/TOUR.md show.
 //
 //   npm run screenshots
+//   npm run screenshots -- --walls   only the wall tablet pictures
 //
 // It uses an installed Chrome or Edge. Without either, run
 // `npx playwright install chromium` once.
@@ -31,9 +32,9 @@ async function launch() {
   throw new Error('No browser found. Install Chrome, or run: npx playwright install chromium');
 }
 
-async function server(port, extra = {}) {
+async function server(port, extra = {}, node = []) {
   const dir = mkdtempSync(join(tmpdir(), 'pb-shots-'));
-  const proc = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], {
+  const proc = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...node, 'server/index.ts'], {
     env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(port), ...extra },
     stdio: 'ignore',
   });
@@ -101,13 +102,96 @@ async function context(browser, opts, appearance) {
   return ctx;
 }
 
+// The wall boards a kitchen tablet swipes through, made on the demo `page`
+// speaks to, and a household device that opens on the clock.
+const WALLS = ['wall-clock', 'wall-markets', 'wall-house', 'wall-cameras', 'wall-media', 'wall-car'];
+async function makeWalls(page) {
+  const made = {};
+  for (const id of WALLS) {
+    const st = STARTERS.find((s) => s.id === id);
+    // A new house wall leaves its Home Assistant card for you to fill; the picture shows it filled.
+    const ha = 'light.living_room,light.porch,lock.front_door,cover.garage_door';
+    const widgets = st.board.widgets.map((w) => (w.type === 'homeassistant' ? { ...w, config: { ...w.config, entities: ha } } : w));
+    made[id] = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, { ...st.board, widgets, name: st.name.replace('Wall: ', '').replace(/^./, (c) => c.toUpperCase()) });
+  }
+  const { path: link, panel } = await page.evaluate(async () => (await fetch('/api/household', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ name: 'Kitchen tablet' }) })).json());
+  const device = await page.evaluate(async () => (await (await fetch('/api/household')).json()).find((d) => d.name === 'Kitchen tablet').id);
+  const pages = { opens: `/b/${made['wall-clock']}`, pages: [...WALLS.slice(1).map((id) => `/b/${made[id]}`), '/monitor'] };
+  const view = (v) => page.evaluate(async ([id, body]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) }), [device, { ...pages, ...v }]);
+  await view({});
+  return { made, link, panel, device, view };
+}
+
+/**
+ * The wall tablet pictures, all from demos whose clock stands still
+ * (scripts/fixed-clock.mjs) at 4:18 PM, and at 11:40 PM for the night one,
+ * on the same day, so the clocks, the forecast's hours and the moon agree
+ * from one picture to the next. A household device goes back to its first
+ * page when sent anywhere else, so the pages are turned the way a person
+ * turns them: the right arrow.
+ */
+async function wallSet(browser) {
+  const day = new Date();
+  day.setHours(16, 18, 0, 0);
+  const late = new Date(day);
+  late.setHours(23, 40, 0, 0);
+  const at = async (time, dim, take) => {
+    const s = await server(3292, { FIXED_CLOCK: time.toISOString() }, ['--import', './scripts/fixed-clock.mjs']);
+    const opened = [];
+    const tablet = async (viewport) => {
+      const ctx = await context(browser, { viewport, deviceScaleFactor: 2, colorScheme: 'dark' });
+      opened.push(ctx);
+      await ctx.clock.setFixedTime(time);
+      return ctx.newPage();
+    };
+    try {
+      const desk = await browser.newContext();
+      opened.push(desk);
+      await desk.clock.setFixedTime(time);
+      const admin = await desk.newPage();
+      await admin.goto(s.base + '/');
+      const { link, view } = await makeWalls(admin);
+      await view({ dim });
+      await take(async (viewport) => {
+        const p = await tablet(viewport);
+        await p.goto(s.base + link);
+        await settle(p, 3500);
+        return p;
+      });
+    } finally {
+      await Promise.all(opened.map((c) => c.close()));
+      await s.stop();
+    }
+  };
+  await at(day, null, async (open) => {
+    const wp = await open({ width: 960, height: 600 });
+    await shoot(wp, 'wall-clock');
+    for (const id of [...WALLS.slice(1), 'wall-monitor']) {
+      await wp.keyboard.press('ArrowRight');
+      await settle(wp, 3500);
+      await shoot(wp, id);
+    }
+    await shoot(await open({ width: 768, height: 1024 }), 'wall-portrait');
+  });
+  // Under the device's dimming, the 22 to 7 hours.
+  await at(late, '22-7', async (open) => shoot(await open({ width: 960, height: 600 }), 'wall-night'));
+}
+
 console.log('Building the UI...');
 execSync('npx vite build', { stdio: 'ignore' });
 mkdirSync(OUT, { recursive: true });
 
+const browser = await launch();
+if (process.argv.includes('--walls')) {
+  try {
+    await wallSet(browser);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 const demo = await server(3290);
 const fresh = await server(3291, { DEMO_EMPTY: '1' });
-const browser = await launch();
 
 try {
   const dark = await context(browser, { viewport: DESKTOP, colorScheme: 'dark' });
@@ -155,56 +239,10 @@ try {
     await shoot(tp, 'car-detail');
     await tv.close();
   }
-  // Wall boards, as a household tablet sees them: no navigation, one status
-  // line, dots for the pages it swipes between.
+  // The same household device as an e-paper panel with no browser sees it.
+  // The wall pictures themselves come from wallSet, at the end.
   {
-    const made = {};
-    const WALLS = ['wall-clock', 'wall-markets', 'wall-house', 'wall-cameras', 'wall-media', 'wall-car'];
-    for (const id of WALLS) {
-      const st = STARTERS.find((s) => s.id === id);
-      // A new house wall leaves its Home Assistant card for you to fill; the picture shows it filled.
-      const ha = 'light.living_room,light.porch,lock.front_door,cover.garage_door';
-      const widgets = st.board.widgets.map((w) => (w.type === 'homeassistant' ? { ...w, config: { ...w.config, entities: ha } } : w));
-      made[id] = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, { ...st.board, widgets, name: st.name.replace('Wall: ', '').replace(/^./, (c) => c.toUpperCase()) });
-    }
-    const { path: link, panel } = await page.evaluate(async () => (await fetch('/api/household', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ name: 'Kitchen tablet' }) })).json());
-    const device = await page.evaluate(async () => (await (await fetch('/api/household')).json()).find((d) => d.name === 'Kitchen tablet').id);
-    const pages = { opens: `/b/${made['wall-clock']}`, pages: [...WALLS.slice(1).map((id) => `/b/${made[id]}`), '/monitor'] };
-    await page.evaluate(async ([id, view]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(view) }), [device, pages]);
-    const wall = await context(browser, { viewport: { width: 960, height: 600 }, deviceScaleFactor: 2, colorScheme: 'dark' });
-    const wp = await wall.newPage();
-    await wp.goto(demo.base + link);
-    await settle(wp, 3500);
-    await shoot(wp, 'wall-clock');
-    // Each other wall layout, as the site's wall gallery shows them. A
-    // household device goes back to its first page when sent anywhere else,
-    // so it turns the pages the way a person does: the right arrow.
-    for (const id of WALLS.slice(1)) {
-      await wp.keyboard.press('ArrowRight');
-      await settle(wp, 3500);
-      await shoot(wp, id);
-    }
-    // The clock at night, under the device's dimming: the 22 to 7 hours, on a page
-    // whose clock reads twenty to midnight. Then on a tablet hung upright, by day.
-    await page.evaluate(async ([id, view]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(view) }), [device, { ...pages, dim: '22-7' }]);
-    const night = await wall.newPage();
-    const late = new Date();
-    late.setHours(23, 40, 0, 0);
-    await night.clock.setFixedTime(late);
-    await night.goto(demo.base + pages.opens);
-    await settle(night, 3500);
-    await shoot(night, 'wall-night');
-    await night.close();
-    await page.evaluate(async ([id, view]) => fetch(`/api/household/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(view) }), [device, { ...pages, dim: null }]);
-    await wall.close();
-    // A context of its own: the night page's fixed clock belongs to the whole context.
-    const tall = await context(browser, { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2, colorScheme: 'dark' });
-    const upright = await tall.newPage();
-    await upright.goto(demo.base + link);
-    await settle(upright, 3500);
-    await shoot(upright, 'wall-portrait');
-    await tall.close();
-    // The same device's picture, as an e-paper panel with no browser fetches it.
+    const { made, panel, device } = await makeWalls(page);
     const pic = await fetch(`${demo.base}${panel}`);
     writeFileSync(join(OUT, 'panel.png'), Buffer.from(await pic.arrayBuffer()));
     console.log('  panel.png');
@@ -517,6 +555,8 @@ try {
   await bp.goto(demo.base + '/');
   await settle(bp);
   await shoot(bp, 'home-basic', { fullPage: true });
+  console.log('Wall tablets');
+  await wallSet(browser);
 } finally {
   await browser.close();
   await Promise.all([demo.stop(), fresh.stop()]);
