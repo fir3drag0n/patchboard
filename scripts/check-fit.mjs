@@ -169,6 +169,15 @@ function inspect({ scope, touch }) {
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       if (cy - 22 < (scope ? 0 : fixedTop) || cy + 22 > (scope ? vh : fixedBottom) || cx < 0 || cx > vw) continue;
+      // Scrolled out of a box that scrolls, as in a panel with more than fits:
+      // it is checked once scrolled into the box, not where it hides.
+      let hidden = false;
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+        if (!/auto|scroll/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+        const b = box.getBoundingClientRect();
+        if (cy < b.top || cy > b.bottom) { hidden = true; break; }
+      }
+      if (hidden) continue;
       // Words linked inside a sentence are exempt (WCAG 2.5.8, inline).
       if (el.matches('a') && el.closest('p, .settings-note, .lib-total, li.alert-detail') && !el.matches('.text-button, .section-action, .button')) continue;
       const hit = document.elementFromPoint(cx, cy);
