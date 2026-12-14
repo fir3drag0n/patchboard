@@ -48,7 +48,7 @@ import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { locale } from '../lib/region.ts';
-import { t, tn } from '../lib/i18n.ts';
+import { t, tc, tn } from '../lib/i18n.ts';
 
 export function Home() {
   const { snap } = useStore();
@@ -57,6 +57,8 @@ export function Home() {
   // From a board fetched ahead when there is one, so a wall board drawn out
   // of sight (a household device's next page) is already a wall board.
   const [widgets, setWidgets] = useState<string[]>(() => cachedWidgetTypes(board, getAppearance().homeStatusSize));
+  /** How tightly the wall board below is drawn, for the status line. */
+  const [tight, setTight] = useState(0);
   // A wall board: one status line instead of the header, no tabs, and on a
   // household device no navigation either; swiping moves between pages.
   const wall = widgets.includes('@wall');
@@ -73,10 +75,10 @@ export function Home() {
       <h1 className="sr-only" data-bar={board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}>
         {snap.brand?.name || 'Patchboard'}, {board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}
       </h1>
-      <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} />
+      <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />
       {board === HOME_ID && <FirstRunSheet />}
       {!wall && <BoardTabs />}
-      <Board key={board} id={board} now={now} onWidgets={setWidgets} />
+      <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} />
     </div>
   );
 }
@@ -186,7 +188,7 @@ function HomeSkeleton() {
   );
 }
 
-function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { now: number; weatherOnBoard: boolean; attentionCard: boolean; attentionOff: boolean; slim?: boolean }) {
+function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tight }: { now: number; weatherOnBoard: boolean; attentionCard: boolean; attentionOff: boolean; slim?: boolean; tight?: boolean }) {
   const { snap } = useStore();
   const { data: weather } = useSource<WeatherData>('weather');
   const { clock24, temp: unit, homeClockSize, homeStatusSize, homeWeather, homeServer } = useAppearance();
@@ -220,7 +222,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
     return (
       <header className={`wall-status tone-${status.tone}`}>
         <span className="status-line">{status.text}</span>
-        {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} />}
+        {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} fewer={tight} />}
       </header>
     );
   }
@@ -272,7 +274,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
             <ol className="today-hours" aria-label={t('Next 24 hours')}>
               {[0, 3, 6, 9, 12, 15].map((i) => weather!.hours![i]).map((h, i) => (
                 <li key={h.time}>
-                  <span>{i === 0 ? t('Now') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
+                  <span>{i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
                   <b>{deg(h.temp, unit)}°</b>
                 </li>
               ))}
@@ -360,7 +362,7 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
       </span>
       <span className="header-hour-labels">
         {hours.filter((_, i) => i === 0 || i === Math.floor(hours.length / 2) || i === hours.length - 1).map((h, i) => (
-          <span key={h.time}><b>{deg(h.temp, unit)}°</b> {i === 0 ? t('Now') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 })}</span>
+          <span key={h.time}><b>{deg(h.temp, unit)}°</b> {i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 })}</span>
         ))}
       </span>
     </span>
@@ -371,7 +373,7 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
  * Needs attention in the header: compact problem links under the status line,
  * worst first, each one a link to its fix. Three show; the rest open in place.
  */
-function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
+function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fewer?: boolean }) {
   const readOnly = useStore().snap?.readOnly;
   const [all, setAll] = useState(false);
   // On a phone the why stays folded, like a tooltip: tap a line without a link to read it.
@@ -387,7 +389,8 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
   // can't reach, in gray.
   const list = byUrgency(alerts);
   // Three, or every critical one when there are more: the worst is never behind the link.
-  const SHOWN = Math.max(3, list.filter((a) => a.level === 'critical').length);
+  // A wall too tall for its screen names only the critical ones, or the worst one, and counts the rest.
+  const SHOWN = Math.max(fewer ? 1 : 3, list.filter((a) => a.level === 'critical').length);
   const hidden = list.slice(SHOWN);
   // The rest open in a panel over the page, so the board below never moves.
   // Escape or a click elsewhere closes it, and focus goes back to the link.

@@ -47,6 +47,15 @@ export function t(english: string, vars?: Record<string, string | number>): stri
 }
 
 /**
+ * A word that needs its own translation in one place, where the usual one
+ * doesn't fit: "Now" as the first hour of a forecast, which French writes
+ * "Maint." there. The catalog's key is the English, a bar and the place.
+ */
+export function tc(english: string, place: string): string {
+  return CATALOGS[lang()]?.[`${english}|${place}`] ?? t(english);
+}
+
+/**
  * A sentence with elements in it, such as a link: "Open {link} to change
  * it" with { link: <Link ...> }. Each {name} becomes its part, wherever the
  * language puts it.

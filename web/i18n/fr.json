@@ -159,6 +159,7 @@
  "Nothing to follow yet.": "Rien à suivre pour l'instant.",
  "now": "maintenant",
  "Now": "Maintenant",
+ "Now|first hour of a forecast": "Maint.",
  "Nozzle": "Buse",
  "of {total}, {arc} zfs cache": "sur {total}, dont {arc} de cache ZFS",
  "Offline": "Hors ligne",

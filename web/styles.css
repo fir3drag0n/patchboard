@@ -5052,7 +5052,7 @@ details[open] > summary::before,
 }
 
 .cell-inner {
-  padding-bottom: 24px;
+  padding-bottom: var(--row-gap, 24px);
 }
 
 /* A widget with nothing to say takes no room. */
@@ -13458,6 +13458,10 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 /* A wall shelf whose posters are as small as they go and still too tall: the titles
    step aside for screen readers only, and the posters, titled in their art, stay. */
 .cell[data-type='recent'][data-bare] :is(.poster-title, .poster-sub) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Without its titles the shelf gives back the room they had: the space under each
+   poster and most of the space around the row. */
+.cell[data-type='recent'][data-bare] .posters { padding-block: 6px 0; }
+.cell[data-type='recent'][data-bare] .posters .poster { margin-bottom: 0; }
 /* A wall camera card with no room for today's list under pictures worth seeing. */
 [data-tight] > .cam-grid ~ * { display: none; }
 
@@ -16722,6 +16726,95 @@ html.wall-swipe body {
   display: none;
 }
 
+/* A wall board too tall for its screen, drawn tighter a step at a time
+   (TIGHT in Board.tsx). The text keeps the size the device asked for.
+   1: less room between the cards, inside them and under the status line. */
+.board[data-tight] {
+  --row-gap: 12px;
+}
+
+.board[data-tight] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+  padding: 10px 14px 12px;
+}
+
+.board[data-tight] .section-head {
+  padding-bottom: 6px;
+}
+
+.board[data-tight] .now-block {
+  padding-block: 8px;
+}
+
+.board[data-tight] .now-block h3 {
+  margin-bottom: 4px;
+}
+
+.board[data-tight] .ha-grid {
+  padding-top: 8px;
+  gap: 6px;
+}
+
+.home:has(.board[data-tight]) .wall-status {
+  margin-bottom: 8px;
+}
+
+/* An upright wall's Weather card without its hourly row, the first thing
+   Fit lets go there (useFit in Board.tsx). */
+.cell[data-type='weather'][data-bare] .ww-hours {
+  display: none;
+}
+
+/* A shelf's titles stepped aside stay inside the shelf: positioned against
+   their poster, not the page, which they would otherwise widen. */
+.cell[data-type='recent'][data-bare] .posters li {
+  position: relative;
+}
+
+/* 3: a download client's rows fold into its heading, which already says how
+   many are downloading; a row in trouble stays, and Sonarr's and Radarr's
+   warnings under them. */
+.board[data-tight='3'] .cell[data-type='downloads'] .dl-list:not(.dl-stuck) .dl-row:not(.is-errored, .is-stalled),
+.board[data-tight='4'] .cell[data-type='downloads'] .dl-list:not(.dl-stuck) .dl-row:not(.is-errored, .is-stalled) {
+  display: none;
+}
+
+.board:is([data-tight='3'], [data-tight='4']) .cell[data-type='downloads'] .dl-list:not(.dl-stuck):not(:has(.dl-row:is(.is-errored, .is-stalled))) {
+  display: none;
+}
+
+/* 4: an upright tablet's one column is wide enough for two: Right now's
+   services and the download clients side by side. */
+@media (min-width: 560px) {
+  .board[data-cols='1'][data-tight='4'] .cell:is([data-type='now'], [data-type='downloads']) :has(> :is(.now-block, .dl-group)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 20px;
+    align-content: start;
+  }
+
+  .board[data-cols='1'][data-tight='4'] .cell:is([data-type='now'], [data-type='downloads']) :has(> :is(.now-block, .dl-group)) > :not(.now-block, .dl-group) {
+    grid-column: 1 / -1;
+  }
+
+  .board[data-cols='1'][data-tight='4'] .cell[data-type='now'] .now-block {
+    border: 0;
+  }
+}
+
+/* 2: a Home Assistant tile sets its state beside its name instead of under
+   it, still a full finger high. */
+.board[data-tight]:not([data-tight='1']) .ha-act {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.board[data-tight]:not([data-tight='1']) .ha-state {
+  text-align: right;
+}
+
 html[data-household][data-wall] .topbar,
 html[data-household][data-wall] .fab {
   display: none;
@@ -16779,7 +16872,7 @@ html[data-household][data-wall] main {
   }
 
   html[data-wall] .board {
-    margin-bottom: -24px;
+    margin-bottom: calc(-1 * var(--row-gap, 24px));
   }
 
   /* Paper: a solid bar under an ink rule, like the top bar. */

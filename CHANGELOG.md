@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Wall boards fit small tablets at every text size.** A wall board too
+  tall for its screen now gives way a step at a time, each only while it
+  still runs past the bottom: less room between and inside the cards, a Home
+  Assistant tile's state beside its name instead of under it, shorter lists,
+  a download client's rows folded into its heading, on an upright tablet
+  Right now's services and the download clients two to a row, and last,
+  smaller posters. The text stays the size the device asked for. Every
+  count, control and warning stays on screen, and the status line names
+  only the most serious alerts and counts the rest.
+- **Wall boards fit an upright tablet.** Fit now runs on a wall board with a
+  single column, as an upright tablet shows it, and on a phone showing a
+  wall board. There the Weather card lets its hourly row go first, and its
+  days stay.
+- **Wall cameras keep their pictures on screen.** The Cameras card counted
+  the gaps between its pictures as smaller than they are, so four rows ran
+  past the bottom of an upright tablet. Pictures also stay down to 160
+  pixels wide before the list of today's events gives up its room, where
+  they gave way at 200.
+- **A wall poster shelf no longer widens the page.** When the Recently added
+  shelf dropped its captions to fit, the captions of posters past the edge
+  of the shelf made the whole page scroll sideways.
+- **French forecasts write Maint. for the first hour.** Maintenant was wider
+  than the first hour of a forecast and ran into the next one. Everywhere
+  else still says Maintenant.
 - **The weather chart keeps its temperatures clear of sunrise and sunset.**
   On the full-screen weather display, a temperature written above the line
   could run into the sunrise or sunset label over the chart, most often in

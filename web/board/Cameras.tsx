@@ -196,7 +196,6 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
     const cell = ul?.closest<HTMLElement>('.cell');
     const body = ul?.closest<HTMLElement>('.cell-body');
     if (!ul || !cell || !body || !count) return;
-    const GAP = 8;
     const wrap = ul.parentElement!;
     // Today's list as last seen on screen, for deciding whether it can come back.
     let list = 0;
@@ -216,13 +215,21 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
       const after = siblings.slice(siblings.indexOf(ul) + 1) as HTMLElement[];
       if (wrap.dataset.tight === undefined) list = after.reduce((n, el) => n + el.offsetHeight, 0) + (after.length ? 16 : 0);
       const width = ul.clientWidth;
-      const enough = Math.min(width, 200);
+      // The grid's own gaps: large frames set them 10px apart, and counting them as 8 ran
+      // four rows of pictures 6px past the bottom of an upright tablet.
+      const grid = getComputedStyle(ul);
+      const across = parseFloat(grid.columnGap) || 0;
+      const down = parseFloat(grid.rowGap) || 0;
+      // A picture 160px wide, 90 high, is still one you can look at across a room. Asking
+      // 200 kept today's list on a tablet at the large text size while it pushed the card
+      // past the bottom of the screen, with the pictures at 171px once the list had gone.
+      const enough = Math.min(width, 160);
       const layout = (below: number) => {
         const room = fill - (g.top - b.top) / zoom - parseFloat(getComputedStyle(body).paddingBottom) - below;
         let best = { cols: 1, w: 0 };
         for (let cols = 1; cols <= count; cols++) {
           const rows = Math.ceil(count / cols);
-          const w = Math.min((width - GAP * (cols - 1)) / cols, ((room - GAP * (rows - 1)) / rows) * (16 / 9));
+          const w = Math.min((width - across * (cols - 1)) / cols, ((room - down * (rows - 1)) / rows) * (16 / 9));
           if (w > best.w) best = { cols, w };
         }
         return best;

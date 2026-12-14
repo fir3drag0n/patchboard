@@ -25,6 +25,8 @@ for (const f of files) {
   const s = readFileSync(f, 'utf8');
   // t('x'), tr('x'), tx('x', parts), msg('x'), and tn(n, 'one', 'many').
   for (const m of s.matchAll(new RegExp(String.raw`\b(?:t|tr|tx|msg)\(` + str, 'g'))) keys.add(pick(m, 1));
+  // tc('x', 'place'): x in one place, keyed x|place.
+  for (const m of s.matchAll(new RegExp(String.raw`\btc\(` + str + String.raw`,\s*` + str, 'g'))) keys.add(`${pick(m, 1)}|${pick(m, 3)}`);
   for (const m of s.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*` + str + String.raw`,\s*` + str, 'g'))) {
     keys.add(pick(m, 1));
     keys.add(pick(m, 3));

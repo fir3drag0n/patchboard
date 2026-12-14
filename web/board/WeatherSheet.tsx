@@ -9,7 +9,7 @@ import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import type { WeatherData, WeatherHour } from '../../shared/types.ts';
 import { useAppearance } from '../lib/appearance.ts';
 import { deg, weatherText } from '../lib/format.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tc } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
 import { useNow, useSource } from '../lib/store.tsx';
 import { Frame, W } from './CarBlueprint.tsx';
@@ -353,7 +353,7 @@ function Sheet({ w, id }: { w: WeatherData; id: string }) {
                   )}
                   <path className="bp-rule" d={`M${px(i).toFixed(2)} ${plot.y1} v1.6`} />
                   <text className="bp-tiny" x={px(i)} y={plot.y1 + 5} textAnchor="middle">
-                    {i === 0 ? t('Now') : hourOf(h.time)}
+                    {i === 0 ? tc('Now', 'first hour of a forecast') : hourOf(h.time)}
                   </text>
                 </g>
               ) : null,

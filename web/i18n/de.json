@@ -159,6 +159,7 @@
  "Nothing to follow yet.": "Noch keine Werte auf der Beobachtungsliste.",
  "now": "jetzt",
  "Now": "Jetzt",
+ "Now|first hour of a forecast": "Jetzt",
  "Nozzle": "Düse",
  "of {total}, {arc} zfs cache": "von {total}, davon {arc} ZFS-Cache",
  "Offline": "Offline",

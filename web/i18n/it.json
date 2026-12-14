@@ -159,6 +159,7 @@
  "Nothing to follow yet.": "Ancora niente da seguire.",
  "now": "ora",
  "Now": "Ora",
+ "Now|first hour of a forecast": "Ora",
  "Nozzle": "Ugello",
  "of {total}, {arc} zfs cache": "su {total}, {arc} di cache ZFS",
  "Offline": "Offline",

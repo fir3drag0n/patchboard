@@ -159,6 +159,7 @@
  "Nothing to follow yet.": "Nada para acompanhar ainda.",
  "now": "agora",
  "Now": "Agora",
+ "Now|first hour of a forecast": "Agora",
  "Nozzle": "Bico",
  "of {total}, {arc} zfs cache": "de {total}, {arc} de cache ZFS",
  "Offline": "Offline",
