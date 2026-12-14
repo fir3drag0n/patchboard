@@ -49,7 +49,7 @@ RUN mkdir -p /data && chown node:node /data
 EXPOSE 3200
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD wget -qO- http://127.0.0.1:3200/healthz || exit 1
-CMD ["node", "server/index.ts"]
+CMD ["node", "server/start.ts"]
 
 # Full, the default: adds the Docker CLI and compose plugin, which run
 # updates (pull, recreate one service).

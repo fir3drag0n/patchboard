@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A demo starts over without restarting its container.** With
+  DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
+  schedule, empties the data folder and starts a fresh one, and pages open
+  at the time reload on their own. The container stays up and healthy, so
+  its restart count and its list of changes no longer fill with resets. The
+  log names each scheduled reset, and a demo server that stops on its own
+  is logged as a failure and started again; three in ten minutes stop the
+  container. The data folder is emptied only when the demo found it empty.
 - **The header's other alerts stay on a small screen.** Opening "N more"
   on a small phone at the large text size, or on a phone on its side, made
   a panel that ran past the bottom of the screen and under the tab bar. It

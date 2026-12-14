@@ -27,6 +27,9 @@ import { seedPoolHistoryFromAudits } from './notes.ts';
 import { heldContainers, pendingUpdates, settleUpdates } from './updates.ts';
 import { watchContainerEvents } from './adapters/docker.ts';
 
+/** When this server started; a demo's pages reload when it changes. */
+const STARTED = Date.now();
+
 type Listener = (e: ServerEvent) => void;
 
 const CHANGE_WINDOW = 48 * 3_600_000;
@@ -382,6 +385,7 @@ export class Hub {
   snapshot(): Snapshot {
     return {
       demo: config.demo,
+      ...(config.demo ? { demoStarted: STARTED } : {}),
       generatedAt: Date.now(),
       sources: this.sources,
       alerts: this.alerts,

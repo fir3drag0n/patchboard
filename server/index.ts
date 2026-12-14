@@ -3143,9 +3143,10 @@ const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.liste
   console.log(`patchboard: listening on :${info.port}`);
 });
 
-// A public demo starts over on a schedule: it leaves, Docker's restart
-// policy brings it back, and its data tmpfs comes back empty, so one
-// visitor's changes never linger for the next (examples/public-demo.yml).
+// A public demo starts over on a schedule. The image starts server/start.ts,
+// which runs this file as a child and resets it in place (DEMO_RESET_MINUTES
+// is 0 here then). Started directly, the demo leaves instead, and Docker's
+// restart policy brings it back on an empty tmpfs.
 if (config.demo && config.demoResetMinutes > 0) {
   setTimeout(() => {
     console.log('patchboard: demo reset');

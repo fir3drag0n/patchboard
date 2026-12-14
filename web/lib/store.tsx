@@ -57,6 +57,9 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     let closed = false;
     // With no answer, ask again every few seconds: a proxy's error page ends the event stream for good.
     let again: ReturnType<typeof setTimeout> | undefined;
+    // A demo that started over under this page has none of what the page
+    // holds: boards, devices, a half-made change. It reloads to start fresh.
+    let demoStarted: number | undefined;
     const load = async () => {
       clearTimeout(again);
       try {
@@ -68,6 +71,8 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         }
         if (!res.ok) throw new Error(String(res.status));
         const s = (await res.json()) as Snapshot;
+        if (s.demoStarted && demoStarted && s.demoStarted !== demoStarted) return location.reload();
+        demoStarted = s.demoStarted ?? demoStarted;
         if (!closed) {
           setParked(s.alerts);
           setSnap(s);

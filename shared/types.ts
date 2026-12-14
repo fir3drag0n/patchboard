@@ -1751,6 +1751,8 @@ export interface Links {
 
 export interface Snapshot {
   demo: boolean;
+  /** A demo's start time. A page that sees it change reloads: the demo started over under it. */
+  demoStarted?: number;
   /** Which pool the storage history follows, as "truenas:<name>" or "path:<mount>" (shared/pools.ts). */
   poolHistory?: string | null;
   generatedAt: number;

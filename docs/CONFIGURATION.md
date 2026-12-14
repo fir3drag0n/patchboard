@@ -57,7 +57,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `AUTO_ROLLBACK` | `1` | Not healthy within two minutes of an update: the previous image goes back, and Changes says so. `0` leaves it for you. |
 | `DEMO` | `0` | `1` runs on demo data. Outside requests: posters (TVmaze), pictures (Wikimedia), icons (jsDelivr). |
 | `DEMO_EMPTY` | `0` | With `DEMO=1`, starts like a fresh install so you can see the first run. |
-| `DEMO_RESET_MINUTES` | `0` | With `DEMO=1`, starts over this often (exits; Docker restarts it empty), so visitors never see each other's changes. [public-demo.yml](../examples/public-demo.yml) uses 30. |
+| `DEMO_RESET_MINUTES` | `0` | With `DEMO=1`, starts over this often, so visitors never see each other's changes. The container keeps running: Patchboard stops its demo server, empties `DATA_DIR` and starts a fresh one, and open pages reload. It empties only a folder it found empty when it first started. [public-demo.yml](../examples/public-demo.yml) uses 30. |
 
 ## Sign-in and safety
 
