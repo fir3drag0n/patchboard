@@ -3,8 +3,8 @@
 The P is drawn on a 300 by 334 grid: an open bowl with one stroke of 68 all
 the way round, and a blue stem 76 wide that meets the bowl on a slant and
 ends in a foot slanted the other way. The paths come from a vector drawing on
-a 2134 square, where the mark is centered by its box; the tiles keep that
-placement.
+a 2134 square. On the 512 tile the mark starts 129 from the top and left
+and is drawn at 0.8667 of its grid.
 
 | File | Use |
 |---|---|
@@ -12,14 +12,14 @@ placement.
 | `mark-light.svg` | On a light background: ink `#20252D` and blue. |
 | `mark-mono.svg` | E-ink and print: black, with the stem in gray. |
 | `tile-dark.svg`, `tile-light.svg` | The mark on its square tile, as on a home screen. Vector: sharp at any size. |
-| `web/public/icon*-maskable-512.png` | Android's maskable icons: the tile with the mark at 82.5%, so a round crop keeps all of it. |
+| `web/public/icon*-maskable-512.png` | Android's maskable icons: the tile with the mark drawn smaller, so a round crop keeps all of it. |
 | `tile-dark-1024.png`, `tile-light-1024.png` | The same tile as a picture, for a profile or avatar that will not take an SVG. |
 | `social-preview.png` | 1280 by 640, for the repository's social preview and for links to patchboard.run. |
 | `tab-dark.svg`, `tab-light.svg` | A browser tab. Drawn on a 16 pixel grid, so every edge lands on a pixel. Use it at 16 and 32 pixels only. |
 
-The app's icons in `web/public` are made from the same paths by
-`npm run icons` (`scripts/make-icons.mjs`). Change the mark there and here
-together.
+The app's icons and favicons in `web/public` and the 1024 tiles here are
+exported by hand from the vector drawing. Export them again when the mark
+changes, and keep the SVGs here in step.
 
 ## Earlier marks
 

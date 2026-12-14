@@ -3,10 +3,10 @@
 ## Unreleased
 
 - **A new app icon, drawn as clean vectors.** The P is the same shape,
-  redrawn with crisp edges and set larger on its square, centered by its
-  edges. Android gets its own maskable icon with the mark at 82.5%, so a
-  launcher that crops icons to a circle keeps all of it. The bare mark on a
-  browser tab stays as it was.
+  redrawn with crisp edges and given more room on its square. Android gets
+  its own maskable icon with the mark drawn smaller, so a launcher that crops
+  icons to a circle keeps all of it. The tab icon and favicon are redrawn to
+  match.
 - **Wall cameras and posters make room on a short screen.** On a wall board
   with little room left at the bottom, the Cameras card gave its pictures
   too little height and pushed the list of recent events below the screen.

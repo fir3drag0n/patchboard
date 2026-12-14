@@ -264,8 +264,8 @@ mode, which a page can't detect, so Patchboard asks instead of guessing.
 Dark reads on any home screen; a phone in dark mode can darken a light icon
 until its P disappears. The Apple touch icon and install manifest follow that choice before the bundle
 loads. Installed home-screen icons may keep their original artwork; badge
-counts report trouble where supported. The mark lives in
-`scripts/make-icons.mjs`; `npm run icons` redraws every size from it.
+counts report trouble where supported. The icon files are
+exported by hand from the vector drawing; `docs/brand/README.md` lists them.
 
 An uploaded icon replaces the P on every device. The browser that uploads it
 draws each size, in color and in black and white, so the server needs no
