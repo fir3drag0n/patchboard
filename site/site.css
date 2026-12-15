@@ -57,7 +57,7 @@ pre{max-width:760px;margin:24px 0;padding:18px 20px;border:1px solid var(--line)
 /* On a phone a hero headline breaks only between its phrases, sized so the longest fits. */
 @media (max-width:760px){.hero h1.phrases{font-size:min(38px,calc((100vw - 40px) / var(--fit)));max-width:none}.hero h1.phrases span{display:inline-block;white-space:nowrap}}
 
-@media (prefers-reduced-motion:reduce){.say .a,.rack{display:none}.moment{height:auto}.stage{position:static;height:auto;padding:96px 0}.float{display:none}}
+/* Phones already show the moment still, so reduced motion changes it only on wider screens. */@media (prefers-reduced-motion:reduce) and (min-width:761px){.say .a,.rack{display:none}.moment{height:auto}.stage{position:static;height:auto;padding:96px 0}.float{display:none}}
 html:not(.js) .say .a,html:not(.js) .float,html:not(.js) .rack,html:not(.js) .find,html:not(.js) .copy{display:none}html:not(.js) .moment{height:auto;--p:1}html:not(.js) .stage{position:static;height:auto;padding:96px 0}
 .said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}@media (max-width:400px){nav .chip{display:none}nav a{padding:0 8px}}
 .skip{position:absolute;left:-9999px;top:12px;z-index:9;padding:8px 12px;border-radius:8px;background:var(--head);color:var(--bg);font-weight:500;font-size:15px}.skip:focus{left:12px}
