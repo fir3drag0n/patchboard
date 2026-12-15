@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Server fits a wall tablet.** A household device on a short screen on its
+  side, like a Fire HD 8, now shows Server in three columns with no top bar,
+  and the page fits without scrolling. Its machines sit in the strip along the
+  foot of the screen, left of the page dots, and keep their full height for a
+  finger. Busiest containers shows names a household device can't open as
+  plain words, so its rows are text height and nothing looks tappable that
+  isn't. On Home, Server, Monitor and Weather the page dots sit on a band of
+  their own, and the page ends above it.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open

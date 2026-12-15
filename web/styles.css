@@ -8365,6 +8365,68 @@ a.date:hover {
     padding-bottom: 8px;
   }
 
+  /* The machines head the first column. A tab keeps its full height on touch,
+     where it is tapped, and is a little shorter for a mouse. */
+  .server .detail-grid .server-hosts-bar {
+    display: flex;
+    width: 100%;
+    margin: 0 0 8px;
+    break-inside: avoid;
+  }
+
+  /* Every machine on one row, which scrolls sideways when there are many. */
+  .server-hosts-bar .server-hosts {
+    flex-wrap: nowrap;
+  }
+
+  .server-hosts-bar .server-hosts button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  @media (pointer: fine) {
+    .server-hosts-bar .server-hosts button {
+      min-height: 30px;
+    }
+  }
+
+  /* On a wall device the machines sit in the strip along the foot of the
+     screen, left of the page dots and clear of them, where its other
+     navigation is, and the columns keep the screen's height. The page ends
+     above the strip. */
+  html[data-household].wall-swipe .server .detail-grid .server-hosts-bar {
+    position: fixed;
+    left: 32px;
+    bottom: 0;
+    z-index: 61;
+    width: auto;
+    max-width: calc(50% - 32px - 124px);
+    margin: 0;
+    padding-bottom: 2px;
+    background: var(--bg);
+  }
+
+  html[data-household].wall-swipe .shell > main:has(.server .server-hosts-bar)::after {
+    height: 46px;
+  }
+
+  @media (pointer: fine) {
+    html[data-household].wall-swipe .shell > main:has(.server .server-hosts-bar)::after {
+      height: 32px;
+    }
+  }
+
+  html.wall-swipe .server.page {
+    padding-bottom: 0;
+  }
+
+  /* A wall device turning through its pages has no top bar on a wall board,
+     and none here either: its pages are its navigation, and the bar's height
+     goes to the columns. */
+  html[data-household].wall-swipe:has(.server.page) .topbar {
+    display: none;
+  }
+
   /* The nav already says Server; the title row gives its height to the columns. */
   .server .detail-head {
     display: none;
@@ -8583,9 +8645,10 @@ a.date:hover {
     white-space: nowrap;
   }
 
-  /* On touch the ellipsis would clip the link's own tap area, so the row is the target. */
+  /* On touch the ellipsis would clip the link's own tap area, so the row is the
+     target. A household device's rows hold no link, so they stay text height. */
   @media (pointer: coarse) {
-    .server .busiest li {
+    .server .busiest li:has(> a) {
       position: relative;
       align-items: center;
       min-height: 44px;
@@ -16432,6 +16495,35 @@ a.jack .jack-socket {
   height: 6px;
   border-radius: 50%;
   background: var(--ink-3, #8a8f98);
+}
+
+/* A page that is not a wall board (Home, Server, Weather) can scroll. Its dots
+   sit on a band of the page's own color the width of the screen, and the page
+   ends above the band, so the dots never cover what it shows. */
+html:not([data-wall]) .wall-dots {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: center;
+  padding-bottom: 2px;
+  background: var(--bg);
+  transform: none;
+  opacity: 1;
+}
+
+html:not([data-wall]) .wall-dots button {
+  opacity: 0.35;
+  transition: opacity 0.6s ease;
+}
+
+html:not([data-wall]) .wall-dots.is-lit button {
+  opacity: 1;
+}
+
+html.wall-swipe:not([data-wall]) .shell > main::after {
+  content: '';
+  display: block;
+  height: 26px;
 }
 
 .wall-dots button[aria-current='page']::before {

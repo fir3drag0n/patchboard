@@ -78,7 +78,10 @@ export function Server() {
   const [params, setParams] = useSearchParams();
   const { data: docker } = useSource<DockerData>('docker');
   // A phone or a tablet held upright, where the two columns would stack into one.
-  const phone = useMedia(ONE_COLUMN);
+  // A short landscape screen keeps its three columns (GLANCE): a wall tablet
+  // is narrower than one column's limit, and the segments would leave it
+  // scrolling a third of the page.
+  const phone = useMedia(ONE_COLUMN) && !glance;
   const [seg, setSeg] = useUrlChoice<Seg>('show', SEGS, 'storage');
   // A link to one section (#disks, from the header's drive temperatures) opens the part that holds it.
   const linked = SEG_OF[decodeURIComponent(hash.slice(1)).replace(/^storage-.*/, 'storage')];
@@ -156,7 +159,7 @@ export function Server() {
         </div>
         <CustomizePage page="server" title="Server" sections={SERVER_SECTIONS} narrow={phone} />
       </header>
-      {picker}
+      {!glance && picker}
 
       {hiddenHere && <p className="update-notice">{hiddenHere} is hidden on this page. Customize shows it again.</p>}
       {phone ? (
@@ -178,7 +181,12 @@ export function Server() {
         </>
       ) : (
       <div className="detail-grid">
-        <div className="detail-main">{arrange(MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}</div>
+        <div className="detail-main">
+          {/* At a glance the machines head the first column, not a row across all three.
+              A wall device moves them to the strip along the foot of the screen. */}
+          {glance && picker}
+          {arrange(MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}
+        </div>
         <aside className="detail-side">
           {arrange(SIDE, page)
             .sort((a, b) => (glance ? Number(a === 'cpu') - Number(b === 'cpu') : 0))
@@ -754,6 +762,9 @@ function CpuWeek() {
 
 function Busiest() {
   const { data: stats } = useSource<StatsData>('stats');
+  // A household device can't open a container's page, so its names are words, not links.
+  const look = !!useStore().snap?.household;
+  const name = (n: string) => (look ? <span className="ident">{n}</span> : <Link to={`/c/${n}`} className="ident">{n}</Link>);
   if (!stats) return null;
   const list = Object.entries(stats.containers);
   if (!list.length) return null;
@@ -767,7 +778,7 @@ function Busiest() {
           <ol>
             {byCpu.map(([n, s]) => (
               <li key={n}>
-                <Link to={`/c/${n}`} className="ident">{n}</Link>
+                {name(n)}
                 <span className="num">{pct(s.cpu)}</span>
               </li>
             ))}
@@ -778,7 +789,7 @@ function Busiest() {
           <ol>
             {byMem.map(([n, s]) => (
               <li key={n}>
-                <Link to={`/c/${n}`} className="ident">{n}</Link>
+                {name(n)}
                 <span className="num">{size(s.memBytes)}</span>
               </li>
             ))}
