@@ -14,7 +14,7 @@ import { WIDGET_INFO } from '../../shared/board.ts';
 import { feedsOf, sourceOf } from '../../shared/feeds.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { land, useLanding } from '../lib/landing.ts';
-import type { CatalogAudit, SelfCheck } from '../../shared/types.ts';
+import type { CatalogAudit, RegistryCheckSummary, SelfCheck } from '../../shared/types.ts';
 import { opening, Section } from '../components/ui.tsx';
 import { IntegrationForm } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
@@ -39,6 +39,7 @@ import {
 import { contrast, FONTS, type FontSet } from '../lib/themes.ts';
 import { useNow, useStore } from '../lib/store.tsx';
 import { agoLong } from '../lib/format.ts';
+import { useJson } from '../lib/api.ts';
 import { SelfUpdate } from '../components/Updater.tsx';
 import { CURRENCIES, currency, locale, money, num, REGIONS } from '../lib/region.ts';
 import { LANGUAGES, msg, t as tr, tn, tx } from '../lib/i18n.ts';
@@ -442,6 +443,33 @@ function FinishSetup() {
         {tr('Hide')}
       </button>
     </p>
+  );
+}
+
+/** Patchboard's own last look at the registries: when, how many, and what it couldn't check. */
+function RegistryLine() {
+  const { data } = useJson<RegistryCheckSummary | null>('/api/updates/registry');
+  if (!data) return null;
+  const when = agoLong(data.at);
+  const n = data.newer.length;
+  const u = data.unknown.length;
+  return (
+    <small className="registry-line">
+      {data.checked === 1 ? tr('Registry check {when}: 1 container.', { when }) : tr('Registry check {when}: {n} containers.', { when, n: data.checked })}{' '}
+      {n > 0 && (n === 1 ? tr('1 has a newer image.') : tr('{n} have a newer image.', { n }))}
+      {u > 0 && (
+        <details>
+          <summary>{u === 1 ? tr("1 couldn't be checked") : tr("{n} couldn't be checked", { n: u })}</summary>
+          <ul>
+            {data.unknown.map((x) => (
+              <li key={x.name}>
+                {x.name}: {x.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </small>
   );
 }
 
@@ -1087,6 +1115,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         <span className="integration-adds">
           <span className="integration-line" title={tr(i.adds)}>{foundIn(i.adds, tr(i.adds), find.trim().toLowerCase()) ?? <WhatItLightsUp id={i.id} adds={tr(i.adds)} />}</span>
           {st.why ? <small>{st.why}</small> : !su && !st.on && i.where && <small>{i.where}</small>}
+          {i.id === 'diun' && <RegistryLine />}
         </span>
         <span className="integration-end">
           <span className={`integration-status tone-${st.tone}`}>

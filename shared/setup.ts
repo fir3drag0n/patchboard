@@ -94,6 +94,11 @@ export type FieldKind = 'url' | 'urls' | 'secret' | 'text' | 'flag' | 'choice';
 
 /** Fields with a fixed set of values, shown as a menu. The first is the default. */
 export const CHOICES: Record<string, [value: string, label: string][]> = {
+  UPDATE_CHECK_HOURS: [
+    ['6', 'Every 6 hours'],
+    ['24', 'Once a day'],
+    ['0', 'Off, Diun only'],
+  ],
   NOTIFY_LEVEL: [
     ['warn', 'Problems and warnings'],
     ['critical', 'Outages only'],
@@ -104,7 +109,7 @@ export const CHOICES: Record<string, [value: string, label: string][]> = {
 export function fieldKind(name: string): FieldKind {
   if (CHOICES[name]) return 'choice';
   // Calendar addresses carry private keys (Google's secret address), so they are secrets too.
-  if (/(KEY|TOKEN|PASSWORD|SECRET)$/.test(name) || name === 'CALENDAR_URLS' || name === 'DISCORD_WEBHOOK') return 'secret';
+  if (/(KEY|TOKEN|PASSWORD|SECRET)$/.test(name) || name === 'CALENDAR_URLS' || name === 'DISCORD_WEBHOOK' || name === 'REGISTRY_LOGINS') return 'secret';
   if (/VERIFY_TLS$/.test(name)) return 'flag';
   if (name === 'GLANCES_URL' || name === 'BITAXE_URL') return 'urls';
   if (/_URL$/.test(name)) return 'url';
@@ -126,6 +131,8 @@ const LABELS: [RegExp, string][] = [
   [/^GOODREADS_USER$/, 'Goodreads user ID'],
   [/^COMPOSE_ROOT$/, 'Compose folder'],
   [/^COMPOSE_BINARY$/, 'Host Compose'],
+  [/^UPDATE_CHECK_HOURS$/, 'Check registries'],
+  [/^REGISTRY_LOGINS$/, 'Registry sign-ins'],
   [/^HARDCOVER_TOKEN$/, 'API token'],
   [/WEB_URL$/, 'Web address'],
   [/_URL$/, 'Address'],
@@ -196,6 +203,7 @@ const HINTS: Record<string, string> = {
   KAVITA_URL: 'http://192.168.1.10:5000',
   FRIGATE_WEB_URL: 'https://192.168.1.10:8971',
   COMPOSE_ROOT: '/mnt/tank/compose',
+  REGISTRY_LOGINS: 'ghcr.io=you:token, registry.example.com=bot:secret',
   COMPOSE_BINARY: '/usr/local/bin/host-compose, where you mounted the host’s docker compose',
   KOMGA_URL: 'http://192.168.1.10:25600',
   AUTHENTIK_URL: 'https://auth.example.com',

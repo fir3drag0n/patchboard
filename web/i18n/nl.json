@@ -699,7 +699,7 @@
  "Mail server": "Mailserver",
  "Make a key": "Sleutel maken",
  "Make a link": "Link maken",
- "Marks containers with a newer image; the mark clears once the container runs it.": "Markeert containers met een nieuwere image; de markering verdwijnt zodra de container hem draait.",
+ "Marks containers with a newer image; the mark clears once the container runs it. Patchboard also asks the registries itself every 6 hours and marks what Diun missed.": "Markeert containers met een nieuwere image; de markering verdwijnt zodra de container hem draait. Patchboard vraagt de registries ook zelf elke 6 uur na en markeert wat Diun miste.",
  "Match the mode": "Volg de modus",
  "Match the system": "Volg het systeem",
  "Match this browser": "Volg deze browser",
@@ -1595,5 +1595,16 @@
  "Updates done": "Updates klaar",
  "Updating {n} of {total}": "{n} van {total} bijwerken",
  "Compose folder": "Compose-map",
- "Host Compose": "Compose van de host"
+ "Host Compose": "Compose van de host",
+ "{n} couldn't be checked": "{n} konden niet worden gecontroleerd",
+ "{n} have a newer image.": "{n} hebben een nieuwere image.",
+ "1 couldn't be checked": "1 kon niet worden gecontroleerd",
+ "1 has a newer image.": "1 heeft een nieuwere image.",
+ "Check registries": "Registries controleren",
+ "Every 6 hours": "Elke 6 uur",
+ "Off, Diun only": "Uit, alleen Diun",
+ "Once a day": "Eén keer per dag",
+ "Registry check {when}: {n} containers.": "Registrycontrole {when}: {n} containers.",
+ "Registry check {when}: 1 container.": "Registrycontrole {when}: 1 container.",
+ "Registry sign-ins": "Registry-aanmeldingen"
 }

@@ -157,6 +157,13 @@ async function listFrom(target: Target, host?: string): Promise<Container[]> {
     });
 }
 
+/** The image a container runs, as Docker describes it, for the registry check. */
+export async function inspectImage(name: string, imageId: string): Promise<import('../registry.ts').LocalImage> {
+  const { target } = targetOf(name);
+  const r = await dockerJson<{ Id: string; RepoDigests?: string[]; Os?: string; Architecture?: string; Variant?: string }>(`/images/${encodeURIComponent(imageId)}/json`, target);
+  return { id: r.Id, repoDigests: r.RepoDigests ?? [], os: r.Os, arch: r.Architecture, variant: r.Variant };
+}
+
 export function dockerAdapter(): Adapter<DockerData> {
   return {
     id: 'docker',

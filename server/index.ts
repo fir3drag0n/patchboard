@@ -117,6 +117,7 @@ import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
 import { poster } from './art.ts';
 import { clearUpdate, heldContainers, pendingUpdates, setHold } from './updates.ts';
+import { registrySummary } from './imagewatch.ts';
 import { adoptYaml, type AppOrder, validateOrder } from '../shared/order.ts';
 import { fromHomepage } from './homepage.ts';
 import { redact } from './redact.ts';
@@ -2212,6 +2213,15 @@ async function beginUpdate(ctr: Container): Promise<UpdateJob> {
 // Held ones are left alone. Patchboard goes last, since its own update
 // restarts the server that is keeping count.
 app.get('/api/updates/batch', (c) => c.json(getBatch()));
+
+// Patchboard's own last look at the registries, for Settings.
+app.get('/api/updates/registry', (c) =>
+  c.json(
+    config.demo
+      ? { at: Date.now() - 2 * 3_600_000, checked: 38, newer: ['sonarr'], unknown: [{ name: 'homepage-custom', reason: 'Built here, so there is nothing to compare.' }] }
+      : registrySummary(),
+  ),
+);
 watchBatchEnd((b) => void notifyUpdateRun(b));
 
 app.post('/api/updates/all', async (c) => {

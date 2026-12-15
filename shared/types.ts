@@ -349,6 +349,22 @@ export type Series = [number, number][];
 
 /** One service's last reachability check. */
 /** An image update Diun reported for a running container. */
+/** One container's image, as Patchboard's own registry check last found it. */
+export interface RegistryCheck {
+  at: number;
+  image: string;
+  state: 'current' | 'newer' | 'unknown';
+  reason?: string;
+}
+
+/** The last registry check, for Settings. */
+export interface RegistryCheckSummary {
+  at: number;
+  checked: number;
+  newer: string[];
+  unknown: { name: string; reason: string }[];
+}
+
 export interface ImageUpdate {
   image: string;
   at: number;

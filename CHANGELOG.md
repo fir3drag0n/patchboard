@@ -123,6 +123,16 @@ covers setting one up.
   containers the other started. Mount the host's docker compose binary
   read-only and set COMPOSE_BINARY to its path, and updates, rollbacks and
   Patchboard's own update run that one instead. Configuration has the lines.
+- **Patchboard checks the registries too.** Diun reports a new image once,
+  and only for the images it watches. Every 6 hours Patchboard now asks each
+  container's registry itself which image its tag points at, and marks the
+  containers Diun didn't. It compares the image for your machine's
+  processor, so a tag rebuilt only for another one isn't news. Diun's marks
+  stay as they are. Docker Hub, GitHub's registry, lscr.io and any other
+  registry work with no setup for a public image; for a private one, save
+  its sign-in in Settings, Connections, Diun. Settings shows when it last
+  looked and which containers it couldn't check, and UPDATE_CHECK_HOURS sets
+  the pace or turns it off.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open

@@ -138,7 +138,10 @@ container it read, without the key. Each try counts toward the same one-per-two-
   Trakt, Fastmail, TVmaze and TMDB for posters). For its own updates it asks
   the GitHub container registry about its image and reads its release notes
   from GitHub, at most once an hour; neither request carries anything about
-  you. A container with an update waiting has its project's release notes
+  you. Every 6 hours (`UPDATE_CHECK_HOURS`, 0 for never) it asks each
+  container's image registry which image its tag points at, a request the
+  same as Docker's own before a pull. A saved registry sign-in goes only to
+  that registry and its own sign-in service. A container with an update waiting has its project's release notes
   read from GitHub's API, once an hour at most, and only when the image's
   `org.opencontainers.image.source` label names a github.com owner/name:
   a label can't point the server at any other address.

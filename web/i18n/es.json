@@ -699,7 +699,7 @@
  "Mail server": "Servidor de correo",
  "Make a key": "Crear una clave",
  "Make a link": "Crear un enlace",
- "Marks containers with a newer image; the mark clears once the container runs it.": "Marca los contenedores con una imagen más nueva; la marca desaparece cuando el contenedor la usa.",
+ "Marks containers with a newer image; the mark clears once the container runs it. Patchboard also asks the registries itself every 6 hours and marks what Diun missed.": "Marca los contenedores con una imagen más nueva; la marca desaparece cuando el contenedor la usa. Patchboard también consulta los registros cada 6 horas y marca lo que Diun pasó por alto.",
  "Match the mode": "Según el modo",
  "Match the system": "Según el sistema",
  "Match this browser": "Según este navegador",
@@ -1595,5 +1595,16 @@
  "Updates done": "Actualizaciones listas",
  "Updating {n} of {total}": "Actualizando {n} de {total}",
  "Compose folder": "Carpeta de Compose",
- "Host Compose": "Compose del host"
+ "Host Compose": "Compose del host",
+ "{n} couldn't be checked": "{n} no se pudieron comprobar",
+ "{n} have a newer image.": "{n} tienen una imagen más nueva.",
+ "1 couldn't be checked": "1 no se pudo comprobar",
+ "1 has a newer image.": "1 tiene una imagen más nueva.",
+ "Check registries": "Comprobar registros",
+ "Every 6 hours": "Cada 6 horas",
+ "Off, Diun only": "Desactivado, solo Diun",
+ "Once a day": "Una vez al día",
+ "Registry check {when}: {n} containers.": "Comprobación de registros {when}: {n} contenedores.",
+ "Registry check {when}: 1 container.": "Comprobación de registros {when}: 1 contenedor.",
+ "Registry sign-ins": "Inicios de sesión de registros"
 }

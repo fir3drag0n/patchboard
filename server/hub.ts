@@ -25,7 +25,9 @@ const POOL_HISTORY = 'pool.history';
 import { demoContainers, demoSampleHistory } from './demo.ts';
 import { seedPoolHistoryFromAudits } from './notes.ts';
 import { heldContainers, pendingUpdates, settleUpdates } from './updates.ts';
-import { watchContainerEvents } from './adapters/docker.ts';
+import { inspectImage, watchContainerEvents } from './adapters/docker.ts';
+import { checkImages, parseLogins } from './imagewatch.ts';
+import { RegistryClient } from './registry.ts';
 
 /** When this server started; a demo's pages reload when it changes. */
 const STARTED = Date.now();
@@ -170,6 +172,18 @@ export class Hub {
     };
     setTimeout(selfCheck, 60_000).unref();
     setInterval(selfCheck, H).unref();
+    // Every image's registry, every few hours, for what Diun missed. Settings
+    // can change the pace or turn it off; an hour later it looks again.
+    const registry = new RegistryClient(fetch, (host) => parseLogins(config.registryLogins).get(host));
+    const imageCheck = async () => {
+      const hours = config.updateCheckHours;
+      if (!config.demo && hours > 0) {
+        const flagged = await checkImages(this.containers(), { client: registry, inspect: inspectImage, self: await whoAmI() }).catch(() => false);
+        if (flagged) this.emitUpdates();
+      }
+      setTimeout(() => void imageCheck(), (hours > 0 ? hours : 1) * H).unref();
+    };
+    setTimeout(() => void imageCheck(), 3 * 60_000).unref();
     setInterval(() => this.sample(), 60_000).unref();
     // A problem waits two minutes before it notifies; this tick sends it on time.
     setInterval(() => void notifyAlerts(this.alerts), 30_000).unref();

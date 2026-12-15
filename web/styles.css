@@ -12718,6 +12718,23 @@ html[data-eink] .route-error-text {
   }
 }
 
+.registry-line {
+  display: block;
+}
+
+.registry-line details {
+  margin-top: 4px;
+}
+
+.registry-line ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.registry-line li + li {
+  margin-top: 2px;
+}
+
 .app-version {
   display: flex;
   flex-wrap: wrap;

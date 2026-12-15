@@ -674,10 +674,10 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'diun',
     name: 'Diun',
-    adds: 'Marks containers with a newer image; the mark clears once the container runs it.',
+    adds: 'Marks containers with a newer image; the mark clears once the container runs it. Patchboard also asks the registries itself every 6 hours and marks what Diun missed.',
     env: [],
-    optional: ['HOOK_TOKEN'],
-    where: 'Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it.',
+    optional: ['HOOK_TOKEN', 'UPDATE_CHECK_HOURS', 'REGISTRY_LOGINS'],
+    where: 'Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it. Patchboard’s own registry check needs nothing for public images; for a private one, add its registry’s sign-in as host=user:token.',
     source: false,
   },
   {

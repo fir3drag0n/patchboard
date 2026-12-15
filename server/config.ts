@@ -185,6 +185,11 @@ function build(str: Lookup) {
      */
     composeBinary: str('COMPOSE_BINARY'),
 
+    /** How often Patchboard asks registries about every container's image, in hours. 0 turns it off. */
+    updateCheckHours: ((n) => (Number.isFinite(n) && n >= 0 ? n : 6))(Number(str('UPDATE_CHECK_HOURS') ?? 6)),
+    /** Sign-ins for private registries: "ghcr.io=user:token", comma-separated. */
+    registryLogins: str('REGISTRY_LOGINS'),
+
     /** Read-only mounts of the server's own notes and logs (see docker-compose). */
     docsPath: str('DOCS_PATH') ?? mounted('/docs'),
     logsPath: str('LOGS_PATH') ?? mounted('/logs'),
