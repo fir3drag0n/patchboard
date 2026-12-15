@@ -38,6 +38,7 @@
     "test:ui": "npm run build && node scripts/check-home.mjs",
     "test:fit": "npm run build && node scripts/check-fit.mjs",
     "test:wall": "npm run build && node scripts/check-wall.mjs",
+    "test:household": "npm run build && node scripts/check-household.mjs",
     "test:steady": "npm run build && node scripts/check-steady.mjs",
     "typecheck": "tsc --noEmit",
     "pretest": "node -e \"require('fs').rmSync('data-test',{recursive:true,force:true})\"",

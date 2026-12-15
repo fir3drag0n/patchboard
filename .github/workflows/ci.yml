@@ -53,7 +53,9 @@ jobs:
       - run: node scripts/check-fit.mjs --size=${{ matrix.size }} --look=${{ matrix.look }}
 
   # Wall boards on a household tablet, landscape and upright, in three
-  # languages: words that collide or leave their card.
+  # languages: words that collide or leave their card. Then every page a
+  # household device can show, on the Fire tablet's screen by touch and mouse:
+  # pages that scroll, slide sideways or run under the page dots.
   wall:
     runs-on: ubuntu-latest
     steps:
@@ -66,6 +68,7 @@ jobs:
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium
       - run: node scripts/check-wall.mjs
+      - run: node scripts/check-household.mjs
 
   # Pages that keep relaying out on their own, with scrollbars showing.
   steady:

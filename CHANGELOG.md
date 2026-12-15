@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Every page a household device can show is checked.** `npm run
+  test:household` opens Home, Server, Monitor, Weather and every wall board
+  at the Fire HD 8's real screen, 961 by 601, and at 960 by 600, by touch and
+  by mouse, in large text, German and Dutch, and Server with one, two and five
+  machines with long names. It fails a page that slides sideways, runs under
+  the page dots, or scrolls on Server, Monitor or a wall board below large
+  text. CI runs it after the wall check.
 - **Server fits a wall tablet.** A household device on a short screen on its
   side, like a Fire HD 8, now shows Server in three columns with no top bar,
   and the page fits without scrolling. Its machines sit in the strip along the

@@ -74,6 +74,9 @@ few bold leads, as 1.0.0 and 1.1.0 do.
    `npm run test:fit` for anything that changes layout, taps or hovers.
    Run `npm run test:wall` for anything a wall board shows: it opens every
    wall layout on landscape and upright tablets in three languages. Run
+   `npm run test:household` for anything a household device shows: it opens
+   Home, Server, Monitor, Weather and every wall board on the Fire tablet's
+   screen, by touch and mouse, in large text and other languages. Run
    `npm run test:steady` for Fit or anything that changes a page's height:
    it watches the main pages with scrollbars showing, in every density, for
    a layout that keeps changing on its own.
