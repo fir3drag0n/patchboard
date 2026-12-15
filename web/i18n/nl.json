@@ -1593,5 +1593,7 @@
  "Stopping after this one": "Stopt na deze",
  "Update all": "Alles bijwerken",
  "Updates done": "Updates klaar",
- "Updating {n} of {total}": "{n} van {total} bijwerken"
+ "Updating {n} of {total}": "{n} van {total} bijwerken",
+ "Compose folder": "Compose-map",
+ "Host Compose": "Compose van de host"
 }

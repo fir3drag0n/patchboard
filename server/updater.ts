@@ -16,6 +16,8 @@
 //   own variables hold API keys; if they leaked into a child process they
 //   could override a stack's own .env values with the same names. Compose
 //   reads each stack's .env itself; Patchboard never opens it.
+// - COMPOSE_BINARY swaps the bundled Compose for the host's own, mounted
+//   read-only, so the host and Patchboard agree on each service's config hash.
 
 import { spawn } from 'node:child_process';
 import { hostname } from 'node:os';
@@ -154,16 +156,26 @@ export function composeMounted(containers: Container[]): boolean {
  * The helper that recreates Patchboard: its own new image, run once with the
  * Docker socket and the compose folders at their host paths, removed after.
  */
-export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number }): string[] {
+export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number; compose?: string }): string[] {
   const dirs = [...new Set([o.dir, ...o.files.map((f) => dirname(f))])];
+  // `compose`: the host path of the host's own Compose, which the helper runs too.
+  const own = '/usr/local/bin/host-compose';
   return [
     'run', '-d', '--rm', '--name', `patchboard-self-update-${o.at}`, '--user', '0:0',
     '-v', `${o.sock}:/var/run/docker.sock`,
     ...dirs.flatMap((d) => ['-v', `${d}:${d}:ro`]),
-    '-w', o.dir, '--entrypoint', 'docker', o.image,
-    'compose', '-p', o.project, ...o.files.flatMap((f) => ['-f', f]),
+    ...(o.compose ? ['-v', `${o.compose}:${own}:ro`, '-w', o.dir, '--entrypoint', own, o.image] : ['-w', o.dir, '--entrypoint', 'docker', o.image, 'compose']),
+    '-p', o.project, ...o.files.flatMap((f) => ['-f', f]),
     'up', '-d', '--no-deps', '--pull', 'never', o.service,
   ];
+}
+
+/** Where on the host the mounted COMPOSE_BINARY comes from, for the self-update helper. */
+async function hostCompose(): Promise<string | undefined> {
+  const me = await whoAmI();
+  if (!config.composeBinary || !me) return undefined;
+  const r = await inspect(me).catch(() => null);
+  return r?.Mounts?.find((m) => m.Destination === config.composeBinary)?.Source;
 }
 
 /** Whether a container can be updated from Patchboard, and why not. */
@@ -171,6 +183,9 @@ export async function eligibility(c: Container): Promise<UpdateEligibility> {
   // An update recreates from the compose files, which live on that other machine.
   if (c.host) return { ok: false, reason: `Updates run on Patchboard's own host. Update ${c.name.replace(/@[^@]+$/, '')} on ${c.host}.` };
   if (!runner.cli) return { ok: false, reason: 'This is the slim image, which has no Docker CLI. Use the full image to update from Patchboard.' };
+  if (config.composeBinary && !existsSync(config.composeBinary)) {
+    return { ok: false, reason: `COMPOSE_BINARY is ${config.composeBinary}, and nothing is mounted there. Mount the host's docker compose at that path, read-only.` };
+  }
   if (c.name === (await whoAmI()) && !(await selfSocket())) {
     return { ok: false, reason: 'Updating Patchboard from here needs the Docker socket mounted. Behind a socket proxy, run docker compose pull and up -d in its folder.' };
   }
@@ -309,7 +324,9 @@ function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: st
     // Minimal environment on purpose: see the note at the top of the file.
     const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' };
     if (config.dockerHost) env.DOCKER_HOST = config.dockerHost;
-    const child = spawn(runner.command, [...runner.prefix, ...args], { cwd, env });
+    // The host's own Compose, when mounted, runs in place of `docker compose`.
+    const own = args[0] === 'compose' ? config.composeBinary : undefined;
+    const child = own ? spawn(own, args.slice(1), { cwd, env }) : spawn(runner.command, [...runner.prefix, ...args], { cwd, env });
     const onData = (buf: Buffer) => {
       for (const line of buf.toString('utf8').split(/\r?\n|\r/)) {
         const t = line.trim();
@@ -320,7 +337,7 @@ function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: st
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    child.on('error', (err) => fail(new Error(err.message.includes('ENOENT') ? 'The docker CLI is missing from the image' : err.message)));
+    child.on('error', (err) => fail(new Error(!err.message.includes('ENOENT') ? err.message : own ? `Nothing runs at COMPOSE_BINARY, ${own}` : 'The docker CLI is missing from the image')));
     child.on('close', (code) => (code === 0 ? ok() : fail(new Error(`docker ${args.includes('pull') ? 'pull' : 'compose'} exited with ${code}`))));
   });
 }
@@ -431,7 +448,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       recordEvent('container.action', c.name, 'update');
       if (self) {
         // Recreating our own container ends this process, so a helper does it.
-        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now() }), dir);
+        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now(), compose: await hostCompose() }), dir);
         step(j, 'recreate', 'done', 'Handed to a helper. Patchboard restarts on the new image and this page reconnects.');
         step(j, 'healthy', 'skipped');
         j.status = 'done';

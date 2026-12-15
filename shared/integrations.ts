@@ -685,8 +685,8 @@ export const INTEGRATIONS: Integration[] = [
     name: 'Updates from the UI',
     adds: 'Pull and recreate one compose service from its page, watch each step, and roll back to the previous image if it fails or misbehaves.',
     env: [],
-    optional: ['COMPOSE_ROOT'],
-    where: 'Mount your compose folders read-only at the same path as on the host.',
+    optional: ['COMPOSE_ROOT', 'COMPOSE_BINARY'],
+    where: 'Mount your compose folders read-only at the same path as on the host. To run the host’s own Compose, mount its docker compose binary read-only and set COMPOSE_BINARY to that path.',
     source: false,
   },
   {

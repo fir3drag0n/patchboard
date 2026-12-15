@@ -117,6 +117,12 @@ covers setting one up.
   title, and under the newest notes it lists the releases before it, one
   line each with its date. Tap one to read its notes in place. GitHub
   still has every release, one link away.
+- **Updates can run the host's own Compose.** Patchboard runs the Compose
+  bundled in its image. When the host runs a different version, the two
+  can compute a different hash for the same service, so each recreates
+  containers the other started. Mount the host's docker compose binary
+  read-only and set COMPOSE_BINARY to its path, and updates, rollbacks and
+  Patchboard's own update run that one instead. Configuration has the lines.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open

@@ -1593,5 +1593,7 @@
  "Stopping after this one": "Arrêt après celui-ci",
  "Update all": "Tout mettre à jour",
  "Updates done": "Mises à jour terminées",
- "Updating {n} of {total}": "Mise à jour {n} sur {total}"
+ "Updating {n} of {total}": "Mise à jour {n} sur {total}",
+ "Compose folder": "Dossier Compose",
+ "Host Compose": "Compose de l’hôte"
 }

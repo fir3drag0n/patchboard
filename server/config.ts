@@ -177,6 +177,14 @@ function build(str: Lookup) {
      */
     composeRoot: str('COMPOSE_ROOT'),
 
+    /**
+     * The host's own docker compose binary, mounted read-only at this path.
+     * Updates then run the same Compose as the host, so both compute the same
+     * config hash and neither recreates what the other started. Unset, the
+     * Compose bundled in the image runs.
+     */
+    composeBinary: str('COMPOSE_BINARY'),
+
     /** Read-only mounts of the server's own notes and logs (see docker-compose). */
     docsPath: str('DOCS_PATH') ?? mounted('/docs'),
     logsPath: str('LOGS_PATH') ?? mounted('/logs'),

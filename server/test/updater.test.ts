@@ -6,7 +6,7 @@
 // clicks at once.
 
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -472,3 +472,32 @@ test('an Update all run is announced once, when its last update ends', async () 
   watchBatchEnd(null);
 });
 
+
+// The host's own Compose: a script standing in for the binary, which marks each call as its own.
+test('with COMPOSE_BINARY, the update runs the host\'s Compose in place of the bundled one', { skip: process.platform === 'win32' && 'runs a script as a binary' }, async () => {
+  const own = join(dir, 'host-compose');
+  writeFileSync(
+    own,
+    `#!${process.execPath}
+import http from 'node:http';
+const req = http.request({ socketPath: ${JSON.stringify(sock)}, method: 'POST', path: '/_cli' }, (res) => {
+  let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => { const r = JSON.parse(b); if (r.out) console.log(r.out); process.exit(r.code); });
+});
+req.end(JSON.stringify(['host', ...process.argv.slice(2)]));
+`,
+  );
+  chmodSync(own, 0o755);
+  const j = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: own }, async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  assert.equal(j.status, 'done', j.error ?? '');
+  assert.deepEqual(
+    calls.map((c) => [c[0], c[1], ...c.slice(c.indexOf('-f') + 2)].join(' ')),
+    ['host -p pull sonarr', 'host -p up -d --no-deps --pull never sonarr'],
+    'both steps ran the mounted binary, without the docker compose prefix',
+  );
+});
+
+test('COMPOSE_BINARY that points at nothing stops an update before it starts', async () => {
+  const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: join(dir, 'not-mounted') }, () => eligibility(ctr('sonarr')));
+  assert.equal(e.ok, false);
+  assert.match(e.reason ?? '', /COMPOSE_BINARY is .*not-mounted, and nothing is mounted there/);
+});

@@ -123,6 +123,23 @@ the left to yours:
 `POOL_PATH`, `DOCS_PATH` and `LOGS_PATH` point somewhere else instead, and
 `COMPOSE_ROOT` limits updates to one folder.
 
+Updates run the Compose bundled in the image. If the host runs a different
+version, the two can disagree about whether a service changed, and each
+recreates containers the other started. To run the host's own Compose,
+mount its binary read-only and set `COMPOSE_BINARY` to where you mounted it:
+
+```yaml
+    volumes:
+      - /usr/libexec/docker/cli-plugins/docker-compose:/usr/local/bin/host-compose:ro
+    environment:
+      - COMPOSE_BINARY=/usr/local/bin/host-compose
+```
+
+On the host,
+`docker info --format '{{range .ClientInfo.Plugins}}{{if eq .Name "compose"}}{{.Path}}{{end}}{{end}}'`
+prints where its Compose lives. Docker's own packages put it in
+`/usr/libexec/docker/cli-plugins` or `/usr/lib/docker/cli-plugins`.
+
 ## Host networking
 
 Wake-on-LAN sends its packet on your LAN, which a container reaches only on

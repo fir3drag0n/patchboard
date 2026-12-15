@@ -1593,5 +1593,7 @@
  "Stopping after this one": "Vai parar depois deste",
  "Update all": "Atualizar tudo",
  "Updates done": "Atualizações concluídas",
- "Updating {n} of {total}": "Atualizando {n} de {total}"
+ "Updating {n} of {total}": "Atualizando {n} de {total}",
+ "Compose folder": "Pasta do Compose",
+ "Host Compose": "Compose do host"
 }

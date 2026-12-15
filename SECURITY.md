@@ -213,7 +213,8 @@ container it read, without the key. Each try counts toward the same one-per-two-
 - **Uploaded icons** get a name from their content hash, and Patchboard serves
   them with a sandboxing policy, so an uploaded SVG can't run script.
 - **Updates run only where you mounted the compose folder,** read-only, at
-  its host path; `COMPOSE_ROOT` narrows that to one folder. Patchboard
+  its host path; `COMPOSE_ROOT` narrows that to one folder, and
+  `COMPOSE_BINARY` runs the host's own Compose, mounted read-only. Patchboard
   refuses TrueNAS apps and locally built images, and runs compose with only
   `PATH`, `HOME` and `DOCKER_HOST`, so its keys never reach a stack. To update
   itself it starts a one-off helper from the image it just pulled, with the
