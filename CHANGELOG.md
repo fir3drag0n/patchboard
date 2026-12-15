@@ -1,45 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.33.0 (2026-12-14)
 
-- **Every page a household device can show is checked.** `npm run
-  test:household` opens Home, Server, Monitor, Weather and every wall board
-  at the Fire HD 8's real screen, 961 by 601, and at 960 by 600, by touch and
-  by mouse, in large text, German and Dutch, and Server with one, two and five
-  machines with long names. It fails a page that slides sideways, runs under
-  the page dots, or scrolls on Server, Monitor or a wall board below large
-  text. CI runs it after the wall check.
-- **Server fits a wall tablet.** A household device on a short screen on its
-  side, like a Fire HD 8, now shows Server in three columns with no top bar,
-  and the page fits without scrolling. Its machines sit in the strip along the
-  foot of the screen, left of the page dots, and keep their full height for a
-  finger. Busiest containers shows names a household device can't open as
-  plain words, so its rows are text height and nothing looks tappable that
-  isn't. On Home, Server, Monitor and Weather the page dots sit on a band of
-  their own, and the page ends above it.
-- **A demo starts over without restarting its container.** With
-  DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
-  schedule, empties the data folder and starts a fresh one, and pages open
-  at the time reload on their own. The container stays up and healthy, so
-  its restart count and its list of changes no longer fill with resets. The
-  log names each scheduled reset, and a demo server that stops on its own
-  is logged as a failure and started again; three in ten minutes stop the
-  container. The data folder is emptied only when the demo found it empty,
-  and a server that is not a demo takes the demo's mark off its folder.
-- **The header's other alerts stay on a small screen.** Opening "N more"
-  on a small phone at the large text size, or on a phone on its side, made
-  a panel that ran past the bottom of the screen and under the tab bar. It
-  now ends above the tab bar and scrolls inside, so every alert can be
-  reached.
-- **Four Home Assistant tiles keep an even grid.** A Home Assistant card
-  with four tiles shows them four across, two by two or one above another,
-  and no longer leaves one tile alone under a row of three.
-- **The wall pictures agree with each other.** `npm run screenshots --
-  --walls` takes the wall boards alone, from demos whose clock stands still
-  at 4:18 PM and at 11:40 PM, so the clocks, the forecast and the dimming
-  match from one picture to the next. It adds the Monitor page and Settings,
-  Devices with the tablet on, and the house wall shows six Home Assistant
-  tiles.
+This release puts an old tablet back to work. Wall boards, and every page a
+household device can show, now fit small tablets and upright ones at every
+text size. It was tested on a 10th-generation Fire HD 8 running Fire OS
+7.3.3.1 with Fully Kiosk Browser. [Wall display](https://patchboard.run/wall-display)
+covers setting one up.
+
+![The clock and weather wall board on a tablet](https://raw.githubusercontent.com/sourpatchdad/patchboard/v1.33.0/docs/screenshots/wall-clock.webp)
+
 - **Wall boards fit small tablets at every text size.** A wall board too
   tall for its screen now gives way a step at a time, each only while it
   still runs past the bottom: less room between and inside the cards, a Home
@@ -53,27 +23,19 @@
   single column, as an upright tablet shows it, and on a phone showing a
   wall board. There the Weather card lets its hourly row go first, and its
   days stay.
+- **Server fits a wall tablet.** A household device on a short screen on its
+  side, like a Fire HD 8, now shows Server in three columns with no top bar,
+  and the page fits without scrolling. Its machines sit in the strip along the
+  foot of the screen, left of the page dots, and keep their full height for a
+  finger. Busiest containers shows names a household device can't open as
+  plain words, so its rows are text height and nothing looks tappable that
+  isn't. On Home, Server, Monitor and Weather the page dots sit on a band of
+  their own, and the page ends above it.
 - **Wall cameras keep their pictures on screen.** The Cameras card counted
   the gaps between its pictures as smaller than they are, so four rows ran
   past the bottom of an upright tablet. Pictures also stay down to 160
   pixels wide before the list of today's events gives up its room, where
   they gave way at 200.
-- **A wall poster shelf no longer widens the page.** When the Recently added
-  shelf dropped its captions to fit, the captions of posters past the edge
-  of the shelf made the whole page scroll sideways.
-- **French forecasts write Maint. for the first hour.** Maintenant was wider
-  than the first hour of a forecast and ran into the next one. Everywhere
-  else still says Maintenant.
-- **The weather chart keeps its temperatures clear of sunrise and sunset.**
-  On the full-screen weather display, a temperature written above the line
-  could run into the sunrise or sunset label over the chart, most often in
-  a longer language or at the large text size. A temperature that would
-  touch one is now written under the line at its own hour.
-- **A new app icon, drawn as clean vectors.** The P is the same shape,
-  redrawn with crisp edges and given more room on its square. Android gets
-  its own maskable icon with the mark drawn smaller, so a launcher that crops
-  icons to a circle keeps all of it. The tab icon and favicon are redrawn to
-  match.
 - **Wall cameras and posters make room on a short screen.** On a wall board
   with little room left at the bottom, the Cameras card gave its pictures
   too little height and pushed the list of recent events below the screen.
@@ -81,9 +43,25 @@
   read. The Recently added shelf drops its captions and draws its posters
   smaller before it pushes anything off the screen. The captions stay for
   screen readers.
-
-## 1.32.2 (2026-12-13)
-
+- **A wall poster shelf no longer widens the page.** When the Recently added
+  shelf dropped its captions to fit, the captions of posters past the edge
+  of the shelf made the whole page scroll sideways.
+- **Sun and moon fits on any wall tablet.** On a tablet hung upright, the
+  moon drew over the sunrise and daylight times, and in German or Dutch the
+  long labels ran into the times beside them. The times now line up under
+  the longest label in any language, the card stacks the sun over the moon
+  when it is tall and narrow, and a long moon caption wraps under the moon.
+- **The weather chart keeps its temperatures clear of sunrise and sunset.**
+  On the full-screen weather display, a temperature written above the line
+  could run into the sunrise or sunset label over the chart, most often in
+  a longer language or at the large text size. A temperature that would
+  touch one is now written under the line at its own hour.
+- **French forecasts write Maint. for the first hour.** Maintenant was wider
+  than the first hour of a forecast and ran into the next one. Everywhere
+  else still says Maintenant.
+- **Four Home Assistant tiles keep an even grid.** A Home Assistant card
+  with four tiles shows them four across, two by two or one above another,
+  and no longer leaves one tile alone under a row of three.
 - **Home holds still at every density.** At the compact or large density,
   a board near the height of the window could flicker without end: Fit
   shortened the lists so the page fit, the scrollbar went away, Fit took the
@@ -91,27 +69,54 @@
   returned. Fit now measures the board and the scrollbar in the same units,
   and lets a shift of under two pixels pass, so neither the scrollbar
   coming and going nor the header growing a fraction of a pixel counts as
-  new room. A new check watches the main pages at eight screen sizes in
-  every density with scrollbars showing, and Home at every height from 600
-  to 1380, and fails on a page that keeps moving.
-- **The app icon sits in the middle of its square.** The mark had been
-  moved right and down to look centered, but the move right made the bowl
-  hang off to the side. It now sits halfway between the middle of its edges
-  and the middle of its weight, on every home screen icon and favicon.ico.
-  The bare mark on a browser tab stays as it was, where it lands on whole
-  pixels.
+  new room.
+- **The header's other alerts stay on a small screen.** Opening "N more"
+  on a small phone at the large text size, or on a phone on its side, made
+  a panel that ran past the bottom of the screen and under the tab bar. It
+  now ends above the tab bar and scrolls inside, so every alert can be
+  reached.
 - **Arrange buttons stay 44 pixels at the compact density.** On a touch
   screen the move and size buttons came out 40 pixels square, because the
   compact density shrinks the page to 90%.
-- **Sun and moon fits on any wall tablet.** On a tablet hung upright, the
-  moon drew over the sunrise and daylight times, and in German or Dutch the
-  long labels ran into the times beside them. The times now line up under
-  the longest label in any language, the card stacks the sun over the moon
-  when it is tall and narrow, and a long moon caption wraps under the moon.
-- **Wall boards are checked on upright tablets.** A new check opens every
-  wall layout at three landscape and three upright sizes, in English, German
-  at the large text size and Dutch, and fails on words that collide or leave
-  their card.
+- **A new app icon, drawn as clean vectors.** The P is the same shape,
+  redrawn with crisp edges, given more room on its square and set in its
+  middle. Android gets its own maskable icon with the mark drawn smaller, so
+  a launcher that crops icons to a circle keeps all of it. The tab icon and
+  favicon are redrawn to match.
+- **A demo starts over without restarting its container.** With
+  DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
+  schedule, empties the data folder and starts a fresh one, and pages open
+  at the time reload on their own. The container stays up and healthy, so
+  its restart count and its list of changes no longer fill with resets. The
+  log names each scheduled reset, and a demo server that stops on its own
+  is logged as a failure and started again; three in ten minutes stop the
+  container. The data folder is emptied only when the demo found it empty,
+  and a server that is not a demo takes the demo's mark off its folder.
+
+### Checks and tools
+
+- **Every page a household device can show is checked.** `npm run
+  test:household` opens Home, Server, Monitor, Weather and every wall board
+  at the Fire HD 8's real screen, 961 by 601, and at 960 by 600, by touch and
+  by mouse, in large text, German and Dutch, and Server with one, two and five
+  machines with long names. It fails a page that slides sideways, runs under
+  the page dots, or scrolls on Server, Monitor or a wall board below large
+  text. CI runs it after the wall check.
+- **Wall boards are checked on upright tablets.** `npm run test:wall` opens
+  every wall layout at three landscape and three upright sizes, in English,
+  German at the large text size and Dutch, and fails on words that collide
+  or leave their card. Its server clock and forecasts stand still, so a run
+  gives the same result every time.
+- **Pages are checked for holding still.** `npm run test:steady` watches the
+  main pages at eight screen sizes in every density with scrollbars
+  showing, and Home at every height from 600 to 1380, and fails on a page
+  that keeps moving.
+- **The wall pictures agree with each other.** `npm run screenshots --
+  --walls` takes the wall boards alone, from demos whose clock stands still
+  at 4:18 PM and at 11:40 PM, so the clocks, the forecast and the dimming
+  match from one picture to the next. It adds the Monitor page and Settings,
+  Devices with the tablet on, and the house wall shows six Home Assistant
+  tiles.
 
 ## 1.32.1 (2026-12-13)
 
