@@ -87,6 +87,10 @@ covers setting one up.
   Monitor feed stopped following it after 8 seconds without a new line, and
   the page said "Couldn't read logs: aborted". Once Docker starts sending a
   log, Patchboard now keeps it open for as long as the page is.
+- **Logs carry on after a restart.** The Logs page stopped at a container's
+  restart, or at a dropped connection, and said "It stopped here" while the
+  container ran on. It now picks the log up again from its last line, with
+  no line twice, and says it stopped only when the container has.
 - **The Monitor feed shows each problem once, and only from the last day.**
   When the feed followed a container again, after a restart or when a screen
   opened Monitor after a minute with none open, it added that container's

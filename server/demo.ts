@@ -1564,6 +1564,8 @@ export function demoLogs(
   tail: number,
   emit: (l: { stream: 'out' | 'err'; text: string; at?: number }) => void,
   signal: AbortSignal,
+  // A page picking a log back up skips lines it has, by their times.
+  _since?: number,
 ): Promise<void> {
   // Apps write their own time in UTC, as many containers do; Docker's stamp
   // rides along so the browser shows local time.

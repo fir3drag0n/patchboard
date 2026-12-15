@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { locale } from './region.ts';
 
 export interface LogLine {
@@ -30,18 +30,29 @@ export function lineClass(l: LogLine): string {
 /**
  * Follow a container's logs over SSE. Lines arrive in bursts, so they're
  * batched per animation frame and capped at `max` to keep the DOM small.
+ *
+ * With `running` known, a stream that ends while the container still runs (it
+ * restarted, or the connection dropped) opens again from its last line, so the
+ * log carries on as it does in a terminal. Tries that bring nothing new wait
+ * longer each time, up to half a minute.
  */
-export function useLogStream(name: string | undefined, tail = 400, max = 3000) {
+export function useLogStream(name: string | undefined, tail = 400, max = 3000, running?: boolean) {
   const [lines, setLines] = useState<LogLine[]>([]);
   const [status, setStatus] = useState<LogStatus>('idle');
   const [failure, setFailure] = useState('');
+  const [opened, setOpened] = useState(0);
+  const state = useRef<{ name?: string; n: number; at: number; texts: Set<string>; empty: number }>({ n: 0, at: 0, texts: new Set(), empty: 0 });
 
   useEffect(() => {
     if (!name) return;
-    setLines([]);
+    const s = state.current;
+    if (s.name !== name) {
+      state.current = { name, n: 0, at: 0, texts: new Set(), empty: 0 };
+      setLines([]);
+    }
+    const again = state.current.at > 0;
     setStatus('streaming');
     setFailure('');
-    let n = 0;
     let pending: LogLine[] = [];
     let raf = 0;
     const flush = () => {
@@ -53,13 +64,25 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000) {
         return next.length > max ? next.slice(next.length - max) : next;
       });
     };
-    const es = new EventSource(`/api/logs/${encodeURIComponent(name)}?tail=${tail}`);
+    // Docker's since is in whole seconds, so lines in that second come again; they're skipped below.
+    const since = again ? `&since=${Math.floor(state.current.at / 1000)}` : '';
+    const es = new EventSource(`/api/logs/${encodeURIComponent(name)}?tail=${again ? max : tail}${since}`);
     es.onmessage = (m) => {
       const l = JSON.parse(m.data as string) as { stream: 'out' | 'err'; text: string; at?: number };
+      const s = state.current;
+      if (l.at) {
+        if (l.at < s.at || (l.at === s.at && s.texts.has(l.text))) return;
+        if (l.at > s.at) {
+          s.at = l.at;
+          s.texts = new Set();
+        }
+        s.texts.add(l.text);
+      }
+      s.empty = 0;
       // With Docker's time to show, the app's own copy (often in UTC or the
       // container's zone) only repeats it; it stays on hover.
       const own = l.at ? OWN_STAMP.exec(l.text)?.[0] : undefined;
-      pending.push({ n: n++, ...l, text: own ? l.text.slice(own.length) : l.text, own: own?.trim() });
+      pending.push({ n: s.n++, ...l, text: own ? l.text.slice(own.length) : l.text, own: own?.trim() });
       if (!raf) raf = requestAnimationFrame(flush);
     };
     es.addEventListener('failure', (m) => {
@@ -68,6 +91,7 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000) {
       es.close();
     });
     es.onerror = () => {
+      state.current.empty++;
       setStatus((s) => (s === 'failed' ? s : 'ended'));
       es.close();
     };
@@ -75,7 +99,16 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000) {
       es.close();
       cancelAnimationFrame(raf);
     };
-  }, [name, tail, max]);
+  }, [name, tail, max, opened]);
 
-  return { lines, status, failure };
+  // Ended while the container runs: open again after a pause.
+  useEffect(() => {
+    if (status !== 'ended' || !running) return;
+    const wait = Math.min(2000 * 2 ** Math.max(0, state.current.empty - 1), 30_000);
+    const t = setTimeout(() => setOpened((o) => o + 1), wait);
+    return () => clearTimeout(t);
+  }, [status, running]);
+
+  // A reopen on its way is still following, not stopped.
+  return { lines, status: status === 'ended' && running ? 'streaming' : status, failure };
 }

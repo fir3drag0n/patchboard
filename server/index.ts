@@ -759,6 +759,7 @@ app.get('/api/logs/:name', (c) => {
   const name = c.req.param('name');
   if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
   const tail = Math.min(Number(c.req.query('tail') ?? 300) || 300, 2000);
+  const since = Math.floor(Number(c.req.query('since'))) || undefined;
   return streamSSE(c, async (stream) => {
     const ac = new AbortController();
     stream.onAbort(() => ac.abort());
@@ -768,7 +769,7 @@ app.get('/api/logs/:name', (c) => {
       // A stopped container's logs arrive all at once and the stream ends: wait for every
       // line to go out before closing, or the last ones are lost.
       const writes: Promise<void>[] = [];
-      await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal);
+      await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal, since);
       await Promise.all(writes);
     } catch (err) {
       await stream.writeSSE({ event: 'failure', data: JSON.stringify({ message: (err as Error).message }) });

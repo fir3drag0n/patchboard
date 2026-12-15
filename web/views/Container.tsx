@@ -286,7 +286,7 @@ export function ContainerPage() {
         {/* The live logs sit beside the fix, so 2 AM needs no scrolling. */}
         <aside className="detail-side">
           <Section title="Logs" action={{ label: 'Full logs', to: `/logs/${name}` }} className="side-logs">
-            <LogTail key={ctr.state} name={name} />
+            <LogTail key={ctr.state} name={name} running={ctr.state === 'running'} />
           </Section>
           {!calm && <div className="detail-later">{history}</div>}
         </aside>
@@ -441,8 +441,8 @@ function Resources({ name, cpu, mem }: { name: string; cpu?: number; mem?: numbe
   );
 }
 
-function LogTail({ name }: { name: string }) {
-  const { lines, status, failure } = useLogStream(name, 150, 400);
+function LogTail({ name, running }: { name: string; running: boolean }) {
+  const { lines, status, failure } = useLogStream(name, 150, 400, running);
   const { clock24 } = useAppearance();
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);

@@ -385,12 +385,14 @@ export async function followLogs(
   tail: number,
   onLine: (line: { stream: 'out' | 'err'; text: string; at?: number }) => void,
   signal: AbortSignal,
+  /** Only lines from this second on, in Unix seconds: a page picking a log back up. */
+  since?: number,
 ): Promise<void> {
   const { target, bare } = targetOf(name);
   const inspect = await dockerJson<{ Config: { Tty: boolean } }>(`/containers/${encodeURIComponent(bare)}/json`, target);
   const tty = inspect.Config.Tty;
   const res = await dockerGet(
-    `/containers/${encodeURIComponent(bare)}/logs?follow=1&stdout=1&stderr=1&timestamps=1&tail=${tail}`,
+    `/containers/${encodeURIComponent(bare)}/logs?follow=1&stdout=1&stderr=1&timestamps=1&tail=${tail}${since ? `&since=${since}` : ''}`,
     signal,
     target,
   );
