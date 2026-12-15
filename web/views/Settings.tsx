@@ -1098,7 +1098,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
       <li
         key={i.id}
         id={`int-${i.id}`}
-        className={`integration tone-${st.tone} ${open === i.id ? 'is-open' : ''} ${st.why ? 'has-why' : ''}`}
+        className={`integration tone-${st.tone} ${open === i.id ? 'is-open' : ''} ${st.why ? 'has-why' : ''} ${i.id === 'diun' ? 'has-extra' : ''}`}
         onKeyDown={(e) => {
           // Escape closes an open setup panel, as it closes every other panel.
           if (e.key === 'Escape' && open === i.id) {
