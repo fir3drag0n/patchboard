@@ -248,7 +248,7 @@ const WALLS = [
   ['markets', 'Markets', 'Bitcoin, stocks and currencies as big numbers, each with its line.', 'A wall board with Bitcoin, Ethereum, the S&amp;P 500, the Nasdaq and the euro as big numbers'],
 ];
 const WALL_FAQ = [
-  ['Can I use an old Android tablet, an iPad or a Fire tablet?', 'Often, yes. The tablet shows Patchboard in its browser, so what matters is whether that browser still gets updates. Patchboard checks each wall layout at the screen size of a Fire HD 8, 960 by 600. A tablet whose browser stopped updating years ago may show the page wrong or not at all, so try the demo in its browser first.'],
+  ['Can I use an old Android tablet, an iPad or a Fire tablet?', 'Yes. We tested Patchboard on a 10th-generation Fire HD 8 running Fire OS 7.3.3.1 with Fully Kiosk Browser, and every wall layout and every page a household device can show is checked at that screen size, 960 by 600. Another Android tablet or an iPad works the same way when its browser still gets updates. A tablet whose browser stopped updating years ago may show the page wrong or not at all, so try the demo in its browser first.'],
   ['Does the tablet need Docker installed?', 'No. Patchboard runs on your server, and the tablet opens it in a browser.'],
   ['Can I change what a tablet shows from another computer?', 'Yes. Change its pages, how often they turn, its night hours or its look in Settings, Devices on any computer signed in to Patchboard, and the tablet picks up the change on its own.'],
   ['Can different tablets show different dashboards?', 'Yes. Each device has its own pages in its own order, and its own theme, density, units and language. The kitchen tablet can open on the weather while the one in the office opens on the server.'],
