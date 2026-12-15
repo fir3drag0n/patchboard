@@ -38,7 +38,7 @@ test('a household device reads boards, cameras and pictures, switches pinned lig
   for (const path of ['/api/logs/sonarr', '/api/setup', '/api/secrets', '/api/audit', '/api/household', '/api/containers/sonarr', '/api/auth/settings', '/api/catalog/yaml']) {
     assert.equal((await as(path)).status, 403, path);
   }
-  for (const [path, method] of [['/api/containers/sonarr/action', 'POST'], ['/api/containers/sonarr/update', 'POST'], ['/api/boards/home', 'PUT'], ['/api/feeds/read', 'POST'], ['/api/household', 'POST'], ['/api/login', 'POST'], ['/api/ha/light.kitchen/turn_on', 'POST']] as const) {
+  for (const [path, method] of [['/api/containers/sonarr/action', 'POST'], ['/api/containers/sonarr/update', 'POST'], ['/api/boards/home', 'PUT'], ['/api/feeds/read', 'POST'], ['/api/monitor/mutes', 'POST'], ['/api/household', 'POST'], ['/api/login', 'POST'], ['/api/ha/light.kitchen/turn_on', 'POST']] as const) {
     assert.equal((await as(path, method)).status, 403, `${method} ${path}`);
   }
 });

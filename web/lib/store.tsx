@@ -30,6 +30,8 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
       return { ...prev, updates: e.updates, held: e.held ?? prev.held };
     case 'catalog':
       return { ...prev, catalog: e.catalog };
+    case 'feedMutes':
+      return { ...prev, feedMutes: e.mutes };
     case 'pages':
       return { ...prev, pages: e.pages };
     case 'brand':
@@ -108,7 +110,8 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     }, EINK_MS);
     es.onmessage = (m) => {
       const e = JSON.parse(m.data as string) as ServerEvent;
-      if (einkOn() && e.type !== 'household') held.push(e);
+      // A mute answers a tap here, so it shows now, not at the next minute.
+      if (einkOn() && e.type !== 'household' && e.type !== 'feedMutes') held.push(e);
       else take([...held.splice(0), e]);
     };
 

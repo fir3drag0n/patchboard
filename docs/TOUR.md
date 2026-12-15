@@ -69,7 +69,9 @@ it, or open `/monitor`.
 - Live CPU, memory and network lines; CPU and memory as 100 squares each;
   the pool against its alert lines; a square per container; 14 nights of
   backups; the CPU week; disk temperatures.
-- A feed of container events and every log's warnings and errors.
+- A feed of container events and every log's warnings and errors. Mute
+  beside it quiets a noisy container, or one message from it, on every
+  screen. Home and alerts still show what you mute.
 - A terminal look in any theme: gray, muted blue or color.
 - **From your desk:** in Settings, Devices, set the tablet as a household
   device that opens the Monitor. Change that, its color, night dimming

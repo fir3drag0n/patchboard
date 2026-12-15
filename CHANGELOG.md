@@ -121,6 +121,11 @@ covers setting one up.
 - **The demo's label fits a phone.** On a phone the demo's header label
   reads Demo, so it no longer runs into the page title. Wider screens keep
   the version and Install, and screenshots of Patchboard leave it out.
+- **Mute the Monitor feed.** A container that logs the same warning all day
+  no longer fills the feed. Mute beside the feed opens what is in it now,
+  by container, and quiets a whole container or one of its messages. Every
+  screen showing the feed follows, the label says how many are muted, and
+  the same sheet unmutes. Home and alerts still show everything.
 - **Updates can run the host's own Compose.** Patchboard runs the Compose
   bundled in its image. When the host runs a different version, the two
   can compute a different hash for the same service, so each recreates

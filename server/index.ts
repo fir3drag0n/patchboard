@@ -11,7 +11,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { Adapter } from './adapters/adapter.ts';
-import type { ArrData, CarData, ChecksData, Container, ContainerDetail, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
+import type { ArrData, CarData, ChecksData, Container, ContainerDetail, FeedMute, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
@@ -80,7 +80,8 @@ import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
 import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
-import { APP_VERSION, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
+import { APP_VERSION, FEED_MUTES, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
+import { withMute } from '../shared/feed.ts';
 import { seedDemoCar } from './demo-car.ts';
 import { demoSelfReleases, selfReleases } from './self-releases.ts';
 import { runbookFor } from './notes.ts';
@@ -858,6 +859,24 @@ app.post('/api/containers/:name/ignore', async (c) => {
   recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name);
   hub.refreshAlerts(true);
   return c.json({ ok: true });
+});
+
+// Mute a container in the Monitor feed, or one message from it, or unmute it.
+// Every screen follows. Home and alerts still see everything.
+app.post('/api/monitor/mutes', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
+  const b = await c.req.json<{ who?: unknown; shape?: unknown; sample?: unknown; mute?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+  const name = typeof b.who === 'string' ? b.who.trim() : '';
+  if (!name || name.length > 128) return c.json({ error: 'Say which container: who' }, 400);
+  if (typeof b.mute !== 'boolean') return c.json({ error: 'Say mute: true or false' }, 400);
+  if (b.shape !== undefined && (typeof b.shape !== 'string' || !b.shape.startsWith(`${name}|`) || b.shape.length > 300)) return c.json({ error: 'That message shape is not from this container' }, 400);
+  const sample = typeof b.sample === 'string' ? b.sample.slice(0, 200) : undefined;
+  const list = withMute(kvGet<FeedMute[]>(FEED_MUTES) ?? [], { who: name, shape: b.shape as string | undefined, sample }, b.mute, Date.now());
+  kvSet(FEED_MUTES, list);
+  recordAudit(who(c), b.mute ? 'feed.mute' : 'feed.unmute', b.shape ? `${name}: ${sample ?? ''}` : name);
+  hub.emitFeedMutes(list);
+  return c.json({ ok: true, mutes: list });
 });
 
 // The same for an alert that isn't a container: an offline UniFi device stays

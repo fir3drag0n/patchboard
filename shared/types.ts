@@ -1787,6 +1787,8 @@ export interface Snapshot {
   ignored?: string[];
   /** Ids of alerts left out the same way: offline UniFi devices, until each is online again. */
   ignoredAlerts?: string[];
+  /** What the Monitor feed leaves out, on every screen: a container, or one message from it. */
+  feedMutes?: FeedMute[];
   /** This browser is a household device: it views, and may switch pinned lights and scenes when `lights` is true. */
   household?: { id: string; name: string; lights: boolean } & DeviceView;
   /** Settings, Alerts thresholds, so meters turn amber and red where alerts do. */
@@ -1809,6 +1811,15 @@ export interface Snapshot {
   firstRun?: boolean;
 }
 
+/** A container muted in the Monitor feed, or with `shape`, one message from it (shared/feed.ts). */
+export interface FeedMute {
+  who: string;
+  shape?: string;
+  /** The message as it read when muted, to show in the list. */
+  sample?: string;
+  at: number;
+}
+
 export type ServerEvent =
   | { type: 'source'; state: SourceState }
   | { type: 'sources'; sources: Snapshot['sources'] }
@@ -1819,6 +1830,7 @@ export type ServerEvent =
   | { type: 'pages'; pages: import('./pages.ts').Pages }
   | { type: 'brand'; brand: Brand }
   | { type: 'boards'; boards: import('./board.ts').BoardRef[]; changed?: string }
+  | { type: 'feedMutes'; mutes: FeedMute[] }
   // To one household device only: what it should show, changed from Settings.
   | ({ type: 'household'; id: string } & DeviceView);
 

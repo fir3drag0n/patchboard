@@ -16334,6 +16334,123 @@ a.jack .jack-socket {
   overflow: hidden;
 }
 
+/* The feed's label, and on the right what is muted or the way to mute. */
+.mon-feed-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mon-mute {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.mon-mute:hover {
+  color: var(--ink);
+}
+
+/* Touch: a finger needs more than the label's height. */
+@media (pointer: coarse) {
+  .mon-mute {
+    position: relative;
+  }
+
+  .mon-mute::after {
+    content: '';
+    position: absolute;
+    inset: -10px -8px;
+  }
+}
+
+/* The mute sheet reads as the app does, not as the terminal behind it. */
+.feed-mutes {
+  font: 400 15px/1.45 var(--f-body);
+  font-variant-numeric: normal;
+}
+
+.feed-mutes {
+  max-height: min(calc(80vh / var(--zoom)), 720px);
+}
+
+.feed-mutes-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 4px -4px 0;
+  padding: 0 4px;
+}
+
+.feed-mutes section + section {
+  margin-top: 20px;
+}
+
+.feed-mutes h3 {
+  margin: 0 0 4px;
+  font: 500 13px/1.3 var(--f-body);
+  color: var(--ink-3);
+}
+
+.feed-mute-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-mute-list li,
+.feed-mute-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line-soft, var(--line));
+}
+
+.feed-mute-group .feed-mute-list li {
+  padding-left: 14px;
+}
+
+.feed-mute-who {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--head);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-mute-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-mute-head .feed-mute-count {
+  flex: 1;
+}
+
+.feed-mute-count {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.feed-mutes .text-button {
+  flex: none;
+  min-height: 44px;
+}
+
 /* Newest at the bottom; the oldest slip off the top. */
 .mon-lines {
   display: flex;
@@ -17311,6 +17428,8 @@ html[data-eink] :is(.seg button[aria-pressed='true'], .seg button[aria-selected=
 /* The Monitor on e-ink: paper, ink, and the waffles in solid black. */
 .monitor.tint-eink {
   --bg: #fff;
+  --raised: #fff;
+  --surface: #fff;
   --line: #000;
   --line-soft: #9a9a9a;
   --ink: #000;

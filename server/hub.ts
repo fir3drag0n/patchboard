@@ -8,7 +8,7 @@ import { boardList } from './boards.ts';
 import { readFileSync } from 'node:fs';
 import { emptyTrack, settle, type Track } from './transitions.ts';
 import type { Adapter } from './adapters/adapter.ts';
-import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
+import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, FeedMute, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
 import { computeAlerts, IGNORED_ALERTS } from './alerts.ts';
 import { dockerCli } from './cli.ts';
@@ -28,6 +28,9 @@ import { heldContainers, pendingUpdates, settleUpdates } from './updates.ts';
 import { inspectImage, watchContainerEvents } from './adapters/docker.ts';
 import { checkImages, parseLogins } from './imagewatch.ts';
 import { RegistryClient } from './registry.ts';
+
+/** Where the Monitor feed's mutes are kept (shared/feed.ts). */
+export const FEED_MUTES = 'feed-mutes';
 
 /** When this server started; a demo's pages reload when it changes. */
 const STARTED = Date.now();
@@ -374,6 +377,11 @@ export class Hub {
     this.emit({ type: 'household', id, ...view });
   }
 
+  /** The Monitor feed's mutes changed: every screen leaves the same lines out. */
+  emitFeedMutes(mutes: FeedMute[]): void {
+    this.emit({ type: 'feedMutes', mutes });
+  }
+
   /** The catalog changed outside a poll (e.g. a rearrange): tell every tab. */
   emitCatalog(): void {
     const cat = getCatalog();
@@ -410,6 +418,7 @@ export class Hub {
       readOnly: config.readOnly,
       ignored: kvGet<string[]>('ignored') ?? [],
       ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
+      feedMutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [],
       poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
       limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi },
