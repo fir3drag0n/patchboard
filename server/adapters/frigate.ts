@@ -54,7 +54,8 @@ export function frigateAdapter(): Adapter<FrigateData> {
       const after = Math.floor(Date.now() / 1000) - 86_400;
       const events = detecting.length ? toEvents(await getJson<RawEvent[]>(`${base}/api/events?limit=40&after=${after}`).catch(() => [])) : [];
       return {
-        webUrl: base,
+        // Open Frigate goes where a browser can reach it, which may not be where Patchboard does.
+        webUrl: config.frigate!.webUrl ?? base,
         cameras: Object.entries(stats.cameras).map(([name, c]) => ({
           name,
           fps: c.camera_fps,

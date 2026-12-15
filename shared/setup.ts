@@ -192,6 +192,7 @@ const HINTS: Record<string, string> = {
   TRAEFIK_URL: 'http://192.168.1.10:8080',
   NPM_URL: 'http://192.168.1.10:81',
   KAVITA_URL: 'http://192.168.1.10:5000',
+  FRIGATE_WEB_URL: 'https://192.168.1.10:8971',
   KOMGA_URL: 'http://192.168.1.10:25600',
   AUTHENTIK_URL: 'https://auth.example.com',
   BACKREST_URL: 'http://192.168.1.10:9898',

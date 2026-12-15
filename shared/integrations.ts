@@ -658,7 +658,8 @@ export const INTEGRATIONS: Integration[] = [
     name: 'Frigate',
     adds: "Cameras: each one's newest frame on the board, refreshed while you look; tap one to watch it live. Online or offline, and what the cameras that detect saw today.",
     env: ['FRIGATE_URL'],
-    where: 'Frigate’s address; its API needs no key on the local network.',
+    optional: ['FRIGATE_WEB_URL'],
+    where: 'Frigate’s address; its API needs no key on the local network. When Patchboard reaches Frigate at an address your browser can’t, such as http://frigate:5000 on a Docker network, set the web address to the one you open Frigate at, such as its sign-in port 8971.',
     source: true,
   },
   {

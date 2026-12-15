@@ -106,6 +106,12 @@ covers setting one up.
   mark for good, since Diun reports each new image once. The mark now
   clears when the container runs a different image, or after it has been
   gone a day.
+- **Open Frigate can go to a different address.** Patchboard used
+  FRIGATE_URL for both its own camera calls and the Open Frigate links, so
+  a Frigate it reaches on a Docker network, such as http://frigate:5000,
+  gave a link no browser could open. A new optional web address,
+  FRIGATE_WEB_URL, set in Settings or the environment, is where the links
+  go. Camera pictures and live views still come through FRIGATE_URL.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open
