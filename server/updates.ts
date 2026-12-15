@@ -10,7 +10,14 @@ import { kvGet, kvSet } from './db.ts';
 interface Stored extends ImageUpdate {
   /** Image id the container had when the notice arrived. */
   imageIdAtNotice?: string;
+  /** When the container was last missing from Docker's list, while it stays missing. */
+  goneSince?: number;
 }
+
+// A container is missing for a few seconds while compose recreates it, and
+// all of a host's containers are missing while that host doesn't answer. Diun
+// sends a notice once, so the mark waits this long before it goes with them.
+const GONE_GRACE = 24 * 60 * 60_000;
 
 const KEY = 'image-updates';
 
@@ -46,19 +53,34 @@ export function recordDiunNotice(n: DiunNotice, containers: Container[]): string
   return matches.map((c) => c.name);
 }
 
-/** Drop flags whose container now runs a different image, or no longer exists. Returns true if anything changed. */
-export function settleUpdates(containers: Container[]): boolean {
+/**
+ * Drop flags whose container now runs a different image, or has been gone a
+ * day. Returns true if what pendingUpdates shows changed.
+ */
+export function settleUpdates(containers: Container[], now = Date.now()): boolean {
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   const byName = new Map(containers.map((c) => [c.name, c]));
   let changed = false;
+  let saved = false;
   for (const [name, u] of Object.entries(all)) {
     const c = byName.get(name);
-    if (!c || (u.imageIdAtNotice && c.imageId && c.imageId !== u.imageIdAtNotice)) {
+    if (!c) {
+      if (!u.goneSince) {
+        u.goneSince = now;
+        saved = true;
+      } else if (now - u.goneSince > GONE_GRACE) {
+        delete all[name];
+        changed = true;
+      }
+    } else if (u.imageIdAtNotice && c.imageId && c.imageId !== u.imageIdAtNotice) {
       delete all[name];
       changed = true;
+    } else if (u.goneSince) {
+      delete u.goneSince;
+      saved = true;
     }
   }
-  if (changed) kvSet(KEY, all);
+  if (changed || saved) kvSet(KEY, all);
   return changed;
 }
 
@@ -66,7 +88,7 @@ export function pendingUpdates(): Record<string, ImageUpdate> {
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   const held = heldContainers();
   // A container held at its version never shows an update: not on Home, in Stacks, an alert or the summary.
-  return Object.fromEntries(Object.entries(all).filter(([k]) => !held.has(k)).map(([k, { imageIdAtNotice: _drop, ...u }]) => [k, u]));
+  return Object.fromEntries(Object.entries(all).filter(([k]) => !held.has(k)).map(([k, { imageIdAtNotice: _drop, goneSince: _gone, ...u }]) => [k, u]));
 }
 
 const HOLDS = 'update-holds';

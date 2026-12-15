@@ -98,6 +98,14 @@ covers setting one up.
   screen that reconnected counted every line it already had as a repeat. The
   feed now adds only lines it hasn't seen, leaves out any older than a day,
   and keeps the newest by time.
+- **An update mark stays until the update is applied.** A container's
+  update mark cleared the moment Docker didn't list the container, which
+  happens for a few seconds whenever compose recreates it, and for every
+  container on another machine while that machine doesn't answer. A
+  recreate from the same image, or a host offline for a minute, lost the
+  mark for good, since Diun reports each new image once. The mark now
+  clears when the container runs a different image, or after it has been
+  gone a day.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open
