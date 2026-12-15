@@ -118,6 +118,9 @@ covers setting one up.
   notes in place. GitHub still has every release, one link away. The
   version at the foot of Home opens it when there is news, and the version
   at the foot of Settings opens it any time.
+- **The demo's label fits a phone.** On a phone the demo's header label
+  reads Demo, so it no longer runs into the page title. Wider screens keep
+  the version and Install, and screenshots of Patchboard leave it out.
 - **Updates can run the host's own Compose.** Patchboard runs the Compose
   bundled in its image. When the host runs a different version, the two
   can compute a different hash for the same service, so each recreates

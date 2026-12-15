@@ -21858,6 +21858,11 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
 @media (max-width: 760px) { .ws-wide-note { display: block; } }
 .fatal .button { margin-top: 18px; }
 a.demo-pill { text-decoration: none; }
+.demo-pill-short { display: none; }
+@media (max-width: 760px) {
+  .demo-pill-long { display: none; }
+  .demo-pill-short { display: inline; }
+}
 a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
 /* Connections folds the rest of a group behind one line on every screen. */
 .int-more { border-bottom: 1px solid var(--line-soft); }

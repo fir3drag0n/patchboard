@@ -430,8 +430,10 @@ export function Shell() {
         )}
         <div className="topbar-end">
           {snap?.demo && (
-            <a className="pill demo-pill" href="https://patchboard.run/#install" target="_blank" rel="noreferrer" title={t('Patchboard {version} with sample data. Install it from patchboard.run.', { version: snap.self?.version ?? '' })}>
-              {t('Demo {version} · Install', { version: snap.self?.version ?? '' })}
+            <a className="pill demo-pill" href="https://patchboard.run/#install" target="_blank" rel="noreferrer" aria-label={t('Demo {version} · Install', { version: snap.self?.version ?? '' })} title={t('Patchboard {version} with sample data. Install it from patchboard.run.', { version: snap.self?.version ?? '' })}>
+              {/* A phone's header has room for the word only; the title keeps the rest. */}
+              <span className="demo-pill-long">{t('Demo {version} · Install', { version: snap.self?.version ?? '' })}</span>
+              <span className="demo-pill-short">{t('Demo')}</span>
             </a>
           )}
           {household ? (

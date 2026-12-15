@@ -94,11 +94,19 @@ async function shootEl(locator, name) {
 /**
  * A browser context with a look saved, as Settings would save it. Icons in
  * color: they read better in a screenshot. Reduced motion, so a number that
- * just changed isn't caught mid-roll.
+ * just changed isn't caught mid-roll. No demo label in the header.
  */
 async function context(browser, opts, appearance) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
   await ctx.addInitScript((a) => localStorage.setItem('pb-appearance', JSON.stringify(a)), { icons: 'color', ...appearance });
+  // The demo's own label says it is a demo; a screenshot of Patchboard shouldn't.
+  await ctx.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const s = document.createElement('style');
+      s.textContent = '.demo-pill{display:none!important}';
+      document.head.append(s);
+    });
+  });
   return ctx;
 }
 
