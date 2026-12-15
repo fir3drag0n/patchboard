@@ -13439,6 +13439,66 @@ html[data-eink] .route-error-text {
   max-height: min(calc(80vh / var(--zoom)), 720px);
 }
 
+.pb-mark {
+  flex: none;
+  width: auto;
+  height: 1em;
+}
+
+.pb-mark-stem { fill: var(--accent); }
+.pb-mark-bowl { fill: var(--head); }
+
+/* The mark stands beside the title and the version line under it; Close keeps
+   the title's baseline. */
+.whats-new-head {
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.whats-new-head .pb-mark {
+  height: 38px;
+  margin-top: 2px;
+}
+
+.whats-new-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.whats-new-head .settings-note {
+  margin: 6px 0 0;
+}
+
+/* Older releases: a version and its date per line, the notes one tap away. */
+.whats-new-earlier {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.whats-new-earlier h3 {
+  margin: 0 0 4px;
+  font: 500 13px/1.3 var(--f-body);
+  color: var(--ink-3);
+}
+
+.whats-new-earlier summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 15px/1.3 var(--f-body);
+  color: var(--ink);
+}
+
+.whats-new-earlier details + details {
+  border-top: 1px solid var(--line-soft);
+}
+
+.whats-new-earlier .prose {
+  padding: 0 0 14px 18px;
+  font-size: 14.5px;
+}
+
 .whats-new-body {
   overflow: auto;
   overscroll-behavior: contain;

@@ -34,14 +34,44 @@ export async function selfReleases(now = Date.now(), fetcher: typeof fetch = fet
   }
 }
 
-/** Demo mode makes no outside calls: one release, the running one. */
+/** Demo mode makes no outside calls: the running release and a few before it. */
 export function demoSelfReleases(version: string): SelfRelease[] {
-  return [
+  const url = `https://github.com/${REPO}/releases`;
+  const [major, minor] = version.split('.').map(Number);
+  const earlier = (back: number, patch = 0) => `${major}.${Math.max(0, minor - back)}.${patch}`;
+  const day = 24 * HOUR;
+  const list: SelfRelease[] = [
     {
       version,
-      at: Date.now() - 2 * 24 * HOUR,
-      url: `https://github.com/${REPO}/releases`,
+      at: Date.now() - 2 * day,
+      url,
       notes: '- **Home answers before you ask.** What needs you, the server, your apps, what is playing and what changed, fitted to one screen.\n- **Live without weight.** Playback shows as it happens; cameras open live with a tap.\n- **Set up in the browser.** Connect integrations from Settings, keys encrypted on the server.',
     },
+    {
+      version: earlier(1, 1),
+      at: Date.now() - 4 * day,
+      url,
+      notes: '- **Storage history stays with one pool.** The history remembers which pool it follows and stays with it while that pool exists.\n- **The demo says which version it runs.** Its label in the header names the version.',
+    },
+    {
+      version: earlier(1),
+      at: Date.now() - 4 * day - 3 * HOUR,
+      url,
+      notes: '- **A household device sees only what is pinned.** It lists the apps pinned to Home and nothing else.\n- **Arrange in six more languages.** The arrange bar, More and each card\'s tools are translated.',
+    },
+    {
+      version: earlier(2),
+      at: Date.now() - 5 * day,
+      url,
+      notes: '- **Arranging is easier to take back.** Removing a card while arranging leaves an Undo.\n- **Escape leaves Arrange** when nothing has changed.',
+    },
+    {
+      version: earlier(3),
+      at: Date.now() - 6 * day,
+      url,
+      notes: '- **Empty lists say so the same way.** Each one names what would show there.\n- **One bar everywhere.** Storage, memory, playback and download bars are drawn alike.',
+    },
   ];
+  // A version so early it has no releases before it keeps just its own.
+  return list.filter((r, i) => i === 0 || r.version !== version);
 }

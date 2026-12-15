@@ -112,6 +112,11 @@ covers setting one up.
   gave a link no browser could open. A new optional web address,
   FRIGATE_WEB_URL, set in Settings or the environment, is where the links
   go. Camera pictures and live views still come through FRIGATE_URL.
+- **What's new shows earlier releases.** The sheet that opens from the
+  version at the foot of Home now carries the Patchboard mark beside its
+  title, and under the newest notes it lists the releases before it, one
+  line each with its date. Tap one to read its notes in place. GitHub
+  still has every release, one link away.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open
