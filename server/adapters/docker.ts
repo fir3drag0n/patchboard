@@ -36,6 +36,9 @@ function dockerGet(path: string, signal?: AbortSignal, target: Target = dockerTa
         reject(new Error(`Docker API ${res.statusCode}`));
         return;
       }
+      // A followed log can go quiet for hours. Once Docker has answered, only
+      // the abort signal ends it, or a quiet container's logs stop at 8 seconds.
+      if (signal) req.setTimeout(0);
       resolve(res);
     });
     req.on('error', (err: NodeJS.ErrnoException) => {

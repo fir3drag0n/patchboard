@@ -83,6 +83,12 @@ covers setting one up.
   middle. Android gets its own maskable icon with the mark drawn smaller, so
   a launcher that crops icons to a circle keeps all of it. The tab icon and
   favicon are redrawn to match.
+- **Logs stay live when a container goes quiet.** A container's logs and the
+  Monitor feed stopped following it after 8 seconds without a new line, and
+  the page said "Couldn't read logs: aborted". Once Docker starts sending a
+  log, Patchboard now keeps it open for as long as the page is. The Monitor
+  feed also no longer picks a quiet container up again each minute and adds
+  its last warnings to the feed a second time.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open
