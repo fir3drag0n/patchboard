@@ -124,6 +124,9 @@ covers setting one up.
   containers the other started. Mount the host's docker compose binary
   read-only and set COMPOSE_BINARY to its path, and updates, rollbacks and
   Patchboard's own update run that one instead. Configuration has the lines.
+  It has to be a static build, as Docker's own releases are. Patchboard tries
+  the binary before it allows an update, so a glibc build, or a mount whose
+  host path is wrong, stops with the reason before anything is pulled.
 - **Patchboard checks the registries too.** Diun reports a new image once,
   and only for the images it watches. Every 6 hours Patchboard now asks each
   container's registry itself which image its tag points at, and marks the

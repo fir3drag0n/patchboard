@@ -24,7 +24,7 @@ import { hostname } from 'node:os';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, normalize, resolve, sep } from 'node:path';
 import type { Container, UpdateBatch, UpdateBatchItem, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
@@ -178,13 +178,51 @@ async function hostCompose(): Promise<string | undefined> {
   return r?.Mounts?.find((m) => m.Destination === config.composeBinary)?.Source;
 }
 
+/** Whether the mounted COMPOSE_BINARY starts here at all: a reason when it doesn't. Asked once per path. */
+const composeProbes = new Map<string, Promise<string | undefined>>();
+export function composeProblem(bin: string): Promise<string | undefined> {
+  let p = composeProbes.get(bin);
+  if (!p) {
+    p = probeCompose(bin);
+    composeProbes.set(bin, p);
+  }
+  return p;
+}
+
+function probeCompose(bin: string): Promise<string | undefined> {
+  const named = `COMPOSE_BINARY is ${bin}`;
+  let st;
+  try {
+    st = statSync(bin);
+  } catch {
+    return Promise.resolve(`${named}, and nothing is mounted there. Mount the host's docker compose at that path, read-only.`);
+  }
+  // Docker makes an empty folder when the host side of a mount doesn't exist.
+  if (st.isDirectory()) return Promise.resolve(`${named}, and a folder is mounted there, so the host path in that mount doesn't exist. Check it with docker info, or remove COMPOSE_BINARY to use the Compose in Patchboard's image.`);
+  return new Promise((done) => {
+    let out = '';
+    const child = spawn(bin, ['version'], { timeout: 15_000 });
+    child.stdout.on('data', (b: Buffer) => (out += b.toString('utf8')));
+    child.stderr.on('data', (b: Buffer) => (out += b.toString('utf8')));
+    child.on('error', (err) =>
+      done(
+        err.message.includes('ENOENT')
+          ? `${named}, but that file can't start inside Patchboard's image. It is most likely built for glibc, and the image is Alpine. Docker's own Compose release runs anywhere; otherwise remove COMPOSE_BINARY to use the Compose in Patchboard's image.`
+          : `${named}, but it didn't start: ${err.message}`,
+      ),
+    );
+    child.on('close', (code) => done(code === 0 ? undefined : `${named}, but docker compose version exited with ${code}${out.trim() ? `: ${redact(out.trim()).slice(0, 200)}` : ''}`));
+  });
+}
+
 /** Whether a container can be updated from Patchboard, and why not. */
 export async function eligibility(c: Container): Promise<UpdateEligibility> {
   // An update recreates from the compose files, which live on that other machine.
   if (c.host) return { ok: false, reason: `Updates run on Patchboard's own host. Update ${c.name.replace(/@[^@]+$/, '')} on ${c.host}.` };
   if (!runner.cli) return { ok: false, reason: 'This is the slim image, which has no Docker CLI. Use the full image to update from Patchboard.' };
-  if (config.composeBinary && !existsSync(config.composeBinary)) {
-    return { ok: false, reason: `COMPOSE_BINARY is ${config.composeBinary}, and nothing is mounted there. Mount the host's docker compose at that path, read-only.` };
+  if (config.composeBinary) {
+    const problem = await composeProblem(config.composeBinary);
+    if (problem) return { ok: false, reason: problem };
   }
   if (c.name === (await whoAmI()) && !(await selfSocket())) {
     return { ok: false, reason: 'Updating Patchboard from here needs the Docker socket mounted. Behind a socket proxy, run docker compose pull and up -d in its folder.' };

@@ -140,6 +140,14 @@ On the host,
 prints where its Compose lives. Docker's own packages put it in
 `/usr/libexec/docker/cli-plugins` or `/usr/lib/docker/cli-plugins`.
 
+Patchboard's image is Alpine, so the binary has to be a static build.
+Docker's own releases are. A build linked against glibc, which some
+distributions ship, is there but can't start inside the image. To check
+on the host, `file <that path>` should say "statically linked". Patchboard
+tries the binary once before it allows an update, and when it can't start,
+the update button says so and nothing runs. Remove `COMPOSE_BINARY` and the
+mount to go back to the Compose in Patchboard's image.
+
 ## Host networking
 
 Wake-on-LAN sends its packet on your LAN, which a container reaches only on

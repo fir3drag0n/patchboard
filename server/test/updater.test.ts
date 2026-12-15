@@ -6,7 +6,7 @@
 // clicks at once.
 
 import { strict as assert } from 'node:assert';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -105,6 +105,7 @@ const server: Server = createServer((req, res) => {
         return plan.slowUp ? setTimeout(finish, plan.slowUp) : finish();
       }
       if (args[0] === 'run') return json(200, { code: 0, out: 'f00d' });
+      if (args.at(-1) === 'version') return json(200, { code: 0, out: 'Docker Compose version v2.40.0' });
       return json(200, { code: 1, out: `unexpected: docker ${args.join(' ')}` });
     }
     json(404, {});
@@ -490,7 +491,7 @@ req.end(JSON.stringify(['host', ...process.argv.slice(2)]));
   const j = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: own }, async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
   assert.equal(j.status, 'done', j.error ?? '');
   assert.deepEqual(
-    calls.map((c) => [c[0], c[1], ...c.slice(c.indexOf('-f') + 2)].join(' ')),
+    calls.filter((c) => c.at(-1) !== 'version').map((c) => [c[0], c[1], ...c.slice(c.indexOf('-f') + 2)].join(' ')),
     ['host -p pull sonarr', 'host -p up -d --no-deps --pull never sonarr'],
     'both steps ran the mounted binary, without the docker compose prefix',
   );
@@ -500,4 +501,24 @@ test('COMPOSE_BINARY that points at nothing stops an update before it starts', a
   const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: join(dir, 'not-mounted') }, () => eligibility(ctr('sonarr')));
   assert.equal(e.ok, false);
   assert.match(e.reason ?? '', /COMPOSE_BINARY is .*not-mounted, and nothing is mounted there/);
+});
+
+// Docker mounts an empty folder when the host side of the mount doesn't exist.
+test('COMPOSE_BINARY with a folder mounted there stops an update before it starts', async () => {
+  const folder = join(dir, 'made-by-docker');
+  mkdirSync(folder, { recursive: true });
+  const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: folder }, () => eligibility(ctr('sonarr')));
+  assert.equal(e.ok, false);
+  assert.match(e.reason ?? '', /a folder is mounted there, so the host path in that mount doesn't exist/);
+});
+
+// A glibc build on an Alpine image: the file is there, but starting it fails with ENOENT.
+// A script whose interpreter is missing fails the same way.
+test('COMPOSE_BINARY that is there but cannot start stops an update before it starts', { skip: process.platform === 'win32' && 'runs a script as a binary' }, async () => {
+  const own = join(dir, 'glibc-compose');
+  writeFileSync(own, '#!/lib64/no-such-loader\n');
+  chmodSync(own, 0o755);
+  const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: own }, () => eligibility(ctr('sonarr')));
+  assert.equal(e.ok, false);
+  assert.match(e.reason ?? '', /can't start inside Patchboard's image/);
 });
