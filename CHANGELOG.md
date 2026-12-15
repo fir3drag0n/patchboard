@@ -86,9 +86,14 @@ covers setting one up.
 - **Logs stay live when a container goes quiet.** A container's logs and the
   Monitor feed stopped following it after 8 seconds without a new line, and
   the page said "Couldn't read logs: aborted". Once Docker starts sending a
-  log, Patchboard now keeps it open for as long as the page is. The Monitor
-  feed also no longer picks a quiet container up again each minute and adds
-  its last warnings to the feed a second time.
+  log, Patchboard now keeps it open for as long as the page is.
+- **The Monitor feed shows each problem once, and only from the last day.**
+  When the feed followed a container again, after a restart or when a screen
+  opened Monitor after a minute with none open, it added that container's
+  last 40 lines again, and on a quiet container those could be weeks old. A
+  screen that reconnected counted every line it already had as a repeat. The
+  feed now adds only lines it hasn't seen, leaves out any older than a day,
+  and keeps the newest by time.
 - **A demo starts over without restarting its container.** With
   DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
   schedule, empties the data folder and starts a fresh one, and pages open

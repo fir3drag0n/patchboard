@@ -484,8 +484,15 @@ function useProblemFeed(): FeedLine[] {
         setLines((prev) => batch.reduce(add, prev));
       }
     }, EINK_MS);
+    // A reconnect sends the server's backlog again. A line already here is not
+    // a repeat of its message, so it is neither counted nor shown twice.
+    const got = new Set<string>();
     es.onmessage = (m) => {
       const l = JSON.parse(m.data as string) as Raw;
+      const id = `${l.at}\n${l.container}\n${l.text}`;
+      if (got.has(id)) return;
+      got.add(id);
+      if (got.size > 1000) got.delete(got.values().next().value!);
       if (einkOn()) held.push(l);
       else setLines((prev) => add(prev, l));
     };
