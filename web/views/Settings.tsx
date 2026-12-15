@@ -41,6 +41,7 @@ import { useNow, useStore } from '../lib/store.tsx';
 import { agoLong } from '../lib/format.ts';
 import { useJson } from '../lib/api.ts';
 import { SelfUpdate } from '../components/Updater.tsx';
+import { VersionLine } from '../components/WhatsNew.tsx';
 import { CURRENCIES, currency, locale, money, num, REGIONS } from '../lib/region.ts';
 import { LANGUAGES, msg, t as tr, tn, tx } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
@@ -500,7 +501,8 @@ function AppVersion() {
   };
   return (
     <div className="app-version">
-      <span>Patchboard {me.version}</span>
+      {/* Opens What's new: every release's notes, and the update when there is one. */}
+      <VersionLine />
       <span className={newer ? 'warn-text' : undefined}>{status}</span>
       {!ro && (
         <button type="button" className="text-button" aria-disabled={busy || undefined} onClick={() => !busy && void checkNow()}>

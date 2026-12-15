@@ -1134,7 +1134,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
       )}
 
       <div className="board-foot" inert={editing || undefined}>
-          {/* The version is in Help and the More sheet; here it speaks up only when there is news. */}
+          {/* The version lives in Settings; here it speaks up only when there is news. */}
           <VersionLine newsOnly />
           {!snap?.readOnly && (
             <button type="button" className="text-button board-header-settings" aria-label={t('Edit header')} onClick={() => setHeaderOpen(true)}>

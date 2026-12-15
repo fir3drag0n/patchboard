@@ -112,11 +112,12 @@ covers setting one up.
   gave a link no browser could open. A new optional web address,
   FRIGATE_WEB_URL, set in Settings or the environment, is where the links
   go. Camera pictures and live views still come through FRIGATE_URL.
-- **What's new shows earlier releases.** The sheet that opens from the
-  version at the foot of Home now carries the Patchboard mark beside its
-  title, and under the newest notes it lists the releases before it, one
-  line each with its date. Tap one to read its notes in place. GitHub
-  still has every release, one link away.
+- **What's new shows earlier releases.** The sheet now carries the
+  Patchboard mark beside its title, and under the newest notes it lists
+  the releases before it, one line each with its date. Tap one to read its
+  notes in place. GitHub still has every release, one link away. The
+  version at the foot of Home opens it when there is news, and the version
+  at the foot of Settings opens it any time.
 - **Updates can run the host's own Compose.** Patchboard runs the Compose
   bundled in its image. When the host runs a different version, the two
   can compute a different hash for the same service, so each recreates

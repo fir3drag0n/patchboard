@@ -13435,6 +13435,15 @@ html[data-eink] .route-error-text {
   color: var(--accent);
 }
 
+/* In Settings the version is the way into What's new, so it reads as a link. */
+.app-version .version-line {
+  flex: 0 1 auto;
+  margin-right: 0;
+  text-align: start;
+  font-size: inherit;
+  color: var(--accent);
+}
+
 /* A phone: the board's four actions on one quiet line, centered under the last card.
    (Holding a card opens Arrange too.) News about a version, when there is some, gets
    the line above. */
