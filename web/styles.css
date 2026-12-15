@@ -16447,8 +16447,16 @@ a.jack .jack-socket {
 }
 
 .feed-mutes .text-button {
+  display: inline-flex;
   flex: none;
+  align-items: center;
   min-height: 44px;
+}
+
+/* Already 44px tall: on touch the hit area stays inside the button, so it
+   never reaches past the sheet's scrolling edge. */
+.feed-mutes .feed-mutes-body .text-button::after {
+  inset: 0;
 }
 
 /* Newest at the bottom; the oldest slip off the top. */

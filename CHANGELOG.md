@@ -125,7 +125,8 @@ covers setting one up.
   no longer fills the feed. Mute beside the feed opens what is in it now,
   by container, and quiets a whole container or one of its messages. Every
   screen showing the feed follows, the label says how many are muted, and
-  the same sheet unmutes. Home and alerts still show everything.
+  the same sheet unmutes. Home and alerts still show everything. Each Mute
+  and Unmute is a full-height button, sized for a finger on a wall tablet.
 - **Updates can run the host's own Compose.** Patchboard runs the Compose
   bundled in its image. When the host runs a different version, the two
   can compute a different hash for the same service, so each recreates
