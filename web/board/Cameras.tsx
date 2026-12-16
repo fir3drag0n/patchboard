@@ -201,9 +201,14 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
     let list = 0;
     const fit = () => {
       const fill = parseFloat(cell.style.getPropertyValue('--fill'));
-      if (cell.dataset.filled === undefined || !fill) {
+      const lis = [...ul.children] as HTMLElement[];
+      const loose = () => {
         ul.style.removeProperty('grid-template-columns');
         ul.style.removeProperty('justify-content');
+        lis.forEach((li) => li.style.removeProperty('grid-column'));
+      };
+      if (cell.dataset.filled === undefined || !fill) {
+        loose();
         delete wrap.dataset.tight;
         return;
       }
@@ -226,11 +231,11 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
       const enough = Math.min(width, 160);
       const layout = (below: number) => {
         const room = fill - (g.top - b.top) / zoom - parseFloat(getComputedStyle(body).paddingBottom) - below;
-        let best = { cols: 1, w: 0 };
+        let best = { cols: 1, w: 0, room };
         for (let cols = 1; cols <= count; cols++) {
           const rows = Math.ceil(count / cols);
           const w = Math.min((width - across * (cols - 1)) / cols, ((room - down * (rows - 1)) / rows) * (16 / 9));
-          if (w > best.w) best = { cols, w };
+          if (w > best.w) best = { cols, w, room };
         }
         return best;
       };
@@ -246,10 +251,27 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
       }
       // Too little room for pictures worth looking at: let them wrap at their own size.
       if (best.w < enough) {
-        ul.style.removeProperty('grid-template-columns');
-        ul.style.removeProperty('justify-content');
+        loose();
         return;
       }
+      // A short last row with room under it: its pictures widen to the card's edges, so five on
+      // a tablet are three over two large ones rather than three over two and a band of nothing.
+      // Only when the full rows already reach both edges, so no picture gets smaller, and never
+      // for one picture alone, which would stand over the rest as if it mattered more.
+      const rows = Math.ceil(count / best.cols);
+      const rest = count % best.cols;
+      const edge = width - best.cols * best.w - across * (best.cols - 1) < 2;
+      const wide = rest ? (width - across * (rest - 1)) / rest : 0;
+      if (rest > 1 && rows > 1 && edge && (rows - 1) * (best.w * (9 / 16) + down) + wide * (9 / 16) <= best.room) {
+        const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+        const units = (best.cols * rest) / gcd(best.cols, rest);
+        const cols = `repeat(${units}, minmax(0, 1fr))`;
+        if (ul.style.gridTemplateColumns !== cols) ul.style.gridTemplateColumns = cols;
+        ul.style.removeProperty('justify-content');
+        lis.forEach((li, i) => (li.style.gridColumn = `span ${i < count - rest ? units / best.cols : units / rest}`));
+        return;
+      }
+      lis.forEach((li) => li.style.removeProperty('grid-column'));
       const cols = `repeat(${best.cols}, ${Math.floor(best.w)}px)`;
       if (ul.style.gridTemplateColumns !== cols) ul.style.gridTemplateColumns = cols;
       // Pictures a little narrower than the card spread to its edges, so the row
@@ -266,6 +288,7 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
       ro.disconnect();
       mo.disconnect();
       delete wrap.dataset.tight;
+      [...ul.children].forEach((li) => (li as HTMLElement).style.removeProperty('grid-column'));
     };
   }, [grid, count]);
 }
@@ -328,7 +351,15 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
       }
       // Past the edge lets go of the cameras: off the top or the bottom row it rests, and past the
       // first or the last camera the page turns, as left and right do with nothing marked.
-      const next = i + by;
+      let next = i + by;
+      // Up and down go to the picture nearest above or below, so a wider last row still keeps to a column.
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const tops = [...new Set(cams.map((c) => c.offsetTop))].sort((x, y) => x - y);
+        const r = tops.indexOf(cams[i].offsetTop) + (by > 0 ? 1 : -1);
+        const mid = (c: HTMLElement) => c.offsetLeft + c.offsetWidth / 2;
+        const there = cams.filter((c) => c.offsetTop === tops[r]);
+        next = there.length ? cams.indexOf(there.reduce((a, c) => (Math.abs(mid(c) - mid(cams[i])) < Math.abs(mid(a) - mid(cams[i])) ? c : a))) : -1;
+      }
       if (next < 0 || next >= cams.length) {
         cams[i].blur();
         if (Math.abs(by) === row && row > 1) e.preventDefault();

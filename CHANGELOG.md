@@ -43,6 +43,11 @@ covers setting one up.
   read. The Recently added shelf drops its captions and draws its posters
   smaller before it pushes anything off the screen. The captions stay for
   screen readers.
+- **Wall cameras use the room under a short last row.** Five cameras on a
+  tablet on its side sat three over two at the same size, with a band of
+  empty card below them. When the last row holds two or more pictures and
+  there is room under it, those pictures now widen to the edges of the
+  card. The pictures above them keep their size.
 - **A wall poster shelf no longer widens the page.** When the Recently added
   shelf dropped its captions to fit, the captions of posters past the edge
   of the shelf made the whole page scroll sideways.
