@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.33.0 (2026-12-14)
+## 1.33.0 (2026-12-15)
 
 This release puts an old tablet back to work. Wall boards, and every page a
 household device can show, now fit small tablets and upright ones at every
