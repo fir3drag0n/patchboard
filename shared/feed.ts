@@ -14,6 +14,21 @@ export function feedShape(who: string, text: string): string {
   return `${who}|${bare}`;
 }
 
+/** A JSON log line's message, with its error when it has one, or undefined when the line isn't JSON with either. */
+export function jsonMessage(text: string): string | undefined {
+  const t = text.trim();
+  if (!t.startsWith('{')) return undefined;
+  try {
+    const o = JSON.parse(t) as Record<string, unknown>;
+    const msg = [o.message, o.msg, o.Message].find((v): v is string => typeof v === 'string');
+    const err = [o.error, o.err].find((v): v is string => typeof v === 'string');
+    if (!msg && !err) return undefined;
+    return [msg, err].filter(Boolean).join(': ');
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a line from `who` saying `text` is muted, as a whole container or as that message. */
 export function feedMuted(mutes: readonly FeedMute[] | undefined, who: string, text: string): boolean {
   if (!mutes?.length) return false;

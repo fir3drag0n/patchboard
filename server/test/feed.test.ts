@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { feedMuted, feedShape, withMute } from '../../shared/feed.ts';
+import { feedMuted, feedShape, jsonMessage, withMute } from '../../shared/feed.ts';
 
 test('two lines with different numbers and ids are the same message', () => {
   assert.equal(feedShape('sonarr', 'Import failed for episode 1234 after 3.5s'), feedShape('sonarr', 'Import failed for episode 98 after 12s'));
@@ -25,4 +25,12 @@ test('a container mute quiets all of it; a message mute only that message', () =
   mutes = withMute(mutes, { who: 'sonarr' }, false, at);
   assert.deepEqual(mutes, []);
   assert.ok(!feedMuted(undefined, 'sonarr', 'anything'));
+});
+
+test("a JSON log line's message and error, and nothing for a line that isn't one", () => {
+  assert.equal(jsonMessage('{"level":"warn","message":"Failed to lookup book","error":"404"}'), 'Failed to lookup book: 404');
+  assert.equal(jsonMessage('{"msg":"dial failed"}'), 'dial failed');
+  assert.equal(jsonMessage('{"level":"warn","book_id":"8'), undefined, 'cut short');
+  assert.equal(jsonMessage('{"level":"warn"}'), undefined);
+  assert.equal(jsonMessage('plain text'), undefined);
 });

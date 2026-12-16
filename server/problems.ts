@@ -5,6 +5,7 @@
 // only lines that say something went wrong ever leave the server this way.
 
 import { redact } from './redact.ts';
+import { jsonMessage } from '../shared/feed.ts';
 
 export interface ProblemLine {
   at: number;
@@ -144,7 +145,10 @@ export class ProblemFeed {
     if (c && c.minute === minute) {
       if (++c.n > PER_MINUTE) return;
     } else this.counts.set(container, { minute, n: 1 });
-    const line: ProblemLine = { at, container, level, text: redact(l.text).slice(0, 300) };
+    // A JSON line keeps its message, which often comes last, before the line is cut to length.
+    const full = redact(l.text);
+    const text = (full.length > 300 && jsonMessage(full)) || full;
+    const line: ProblemLine = { at, container, level, text: text.slice(0, 300) };
     // Kept in time order, so lines from a container followed late don't push
     // newer ones out of the backlog.
     let i = this.lines.length;

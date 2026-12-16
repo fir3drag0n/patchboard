@@ -44,8 +44,13 @@ test('the feed follows running containers, masks keys, keeps a backlog, and hold
   for (let i = 0; i < 40; i++) emitters.get('immich')!(`WARN retry ${i}`);
   assert.equal(seen.filter((l) => l.container === 'immich').length, 12, 'twelve a minute from one container');
 
+  // A JSON line longer than the cut keeps its message, which came last.
+  const long = JSON.stringify({ level: 'warn', book_id: 'x'.repeat(40), title: 'A very long title '.repeat(12), author: 'Someone', error: 'found by title/author only', message: 'Book matched loosely' });
+  emitters.get('sonarr')!(long);
+  assert.equal(seen.at(-1)!.text, 'Book matched loosely: found by title/author only');
+
   const late = feed.subscribe(() => undefined);
-  assert.equal(late.backlog.length, 13, 'a new screen gets what was already seen');
+  assert.equal(late.backlog.length, 14, 'a new screen gets what was already seen');
   sub.unsubscribe();
   late.unsubscribe();
   feed.stop();

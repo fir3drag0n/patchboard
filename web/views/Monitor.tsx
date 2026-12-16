@@ -20,7 +20,7 @@ import { pct, size, speed, temp } from '../lib/format.ts';
 import { useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
 import { recordedPool } from '../../shared/pools.ts';
-import { feedMuted, feedShape } from '../../shared/feed.ts';
+import { feedMuted, feedShape, jsonMessage } from '../../shared/feed.ts';
 import { FeedMuteSheet } from '../components/FeedMuteSheet.tsx';
 
 export interface FeedLine {
@@ -529,17 +529,7 @@ const NEST = /^\[Nest\]\s+\d+\s+-\s+[\d/.-]+,?\s+[\d:]+(?:\s*[AP]M)?\s*/i;
 
 /** A JSON log line (autobrr, Go and Node apps): its message, plus the error when there is one. */
 function fromJson(text: string): string {
-  const t = text.trim();
-  if (!t.startsWith('{')) return text;
-  try {
-    const o = JSON.parse(t) as Record<string, unknown>;
-    const msg = [o.message, o.msg, o.Message].find((v): v is string => typeof v === 'string');
-    const err = [o.error, o.err].find((v): v is string => typeof v === 'string');
-    if (!msg && !err) return text;
-    return [msg, err].filter(Boolean).join(': ');
-  } catch {
-    return text;
-  }
+  return jsonMessage(text) ?? text;
 }
 
 /** Today's lines by time; older ones say the day too ("tue 22:13"), so the order reads right. */

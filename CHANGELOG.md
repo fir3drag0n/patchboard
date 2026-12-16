@@ -127,6 +127,10 @@ covers setting one up.
   screen showing the feed follows, the label says how many are muted, and
   the same sheet unmutes. Home and alerts still show everything. Each Mute
   and Unmute is a full-height button, sized for a finger on a wall tablet.
+- **Long JSON log lines keep their message.** The feed cuts each line to
+  300 characters, and an app that logs long JSON (Audiobookshelf's Hardcover
+  sync, for one) puts its message at the end, so the feed showed the raw
+  start of the JSON. The message and error are now read before the cut.
 - **Updates can run the host's own Compose.** Patchboard runs the Compose
   bundled in its image. When the host runs a different version, the two
   can compute a different hash for the same service, so each recreates
