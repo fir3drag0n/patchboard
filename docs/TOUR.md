@@ -26,7 +26,7 @@ Below, widgets fill the columns you choose.
   it.
 - **Playback details:** hover, focus or tap a Right now row for artwork
   (never a live frame) and time played and left, when reported. Navidrome
-  shows no progress it lacks. Open the app from it; Escape, Close or a tap
+  reports no progress, so its row shows none. Open the app from it; Escape, Close or a tap
   outside closes it.
 
 ![Home with the compact header](screenshots/home.webp)
@@ -47,10 +47,10 @@ Patchboard"), and the tab icon gets a dot.
   status line then links to Home's list.
 
 **Ignore** sits beside a container you stopped on purpose, and on its page.
-An offline UniFi device has one too: it stays quiet until it is online again,
-and a line under the list names what you ignored, with **Report again**.
-It stays out of Needs attention until it runs again, so a later crash
-shows.
+The container stays out of Needs attention until it runs again, so a later
+crash shows. An offline UniFi device has Ignore too: it stays quiet until it
+is online again. A line under the list names what you ignored, with
+**Report again**.
 
 ## Pages
 
@@ -69,7 +69,9 @@ it, or open `/monitor`.
 - Live CPU, memory and network lines; CPU and memory as 100 squares each;
   the pool against its alert lines; a square per container; 14 nights of
   backups; the CPU week; disk temperatures.
-- A feed of container events and every log's warnings and errors.
+- A feed of container events and every log's warnings and errors. Mute
+  beside it quiets a noisy container, or one message from it, on every
+  screen. Home and alerts still show what you mute.
 - A terminal look in any theme: gray, muted blue or color.
 - **From your desk:** in Settings, Devices, set the tablet as a household
   device that opens the Monitor. Change that, its color, night dimming
@@ -230,7 +232,7 @@ cameras and Wake buttons.
 - **Internet:** latest speed test and a day's line.
 - **Ad blocking:** Pi-hole or AdGuard Home blocks today; pause 5, 30 or 60
   minutes and it resumes itself.
-- **Requests:** Overseerr or Jellyseerr asks, with Approve and Decline.
+- **Requests:** Seerr asks, with Approve and Decline.
 - **Downloads:** unfinished downloads with Pause, Resume and Remove, and
   Sonarr or Radarr's stuck items with Try another release.
 - **This week:** Search for an aired episode that never arrived.
@@ -331,7 +333,7 @@ size and monitoring. Filter, toggle monitoring, search missing.
 
 ![Indexers](screenshots/indexers.webp)
 
-**Requests:** Overseerr or Jellyseerr.
+**Requests:** Seerr (or Overseerr, Jellyseerr).
 
 - **Waiting:** pending requests, who and when, to approve or decline.
 - **On the way:** approved, not here yet.
@@ -395,12 +397,14 @@ start from a layout.
   layout, under More, drops it.
 - Cards keep full previews and fitted counts. The floating arrange bar
   holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
-  Reset sit under More.
+  Reset sit under More, grouped as layout, colors and starting over.
+- Removing a card shows Undo in the bar. Escape leaves Arrange when
+  nothing has changed.
 - **Colors** gives a board its own theme, mode and accent everywhere, so
   the kitchen board stays light. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
-  Recently added keeps posters in one row; Right now folds to a line per
-  service first. If that fails, lists stay full, the page scrolls, and
+  Recently added keeps posters in one row; Right now drops its download
+  rows first and folds to a line per service last. If that fails, lists stay full, the page scrolls, and
   Arrange board says by how much. Fit reruns on width or header changes.
 - **New board**, at any board's foot, starts empty or from a layout; tabs
   switch boards.
@@ -482,7 +486,9 @@ household link.
 
 - **Where alerts go**, first: Discord, email, ntfy and the rest.
 - Storage-full and drive-hot thresholds, each with warning and alarm
-  levels, for every device.
+  levels, for every device. A number outside its range, or a warning at
+  or above its alarm, is marked at the field, and Save stays in view
+  while numbers are unsaved.
 - **Weekly summary** arrives where alerts do, on your chosen day and hour.
 
 ![Settings, Alerts](screenshots/settings-alerts.webp)

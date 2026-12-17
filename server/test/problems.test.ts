@@ -44,9 +44,60 @@ test('the feed follows running containers, masks keys, keeps a backlog, and hold
   for (let i = 0; i < 40; i++) emitters.get('immich')!(`WARN retry ${i}`);
   assert.equal(seen.filter((l) => l.container === 'immich').length, 12, 'twelve a minute from one container');
 
+  // A JSON line longer than the cut keeps its message, which came last.
+  const long = JSON.stringify({ level: 'warn', book_id: 'x'.repeat(40), title: 'A very long title '.repeat(12), author: 'Someone', error: 'found by title/author only', message: 'Book matched loosely' });
+  emitters.get('sonarr')!(long);
+  assert.equal(seen.at(-1)!.text, 'Book matched loosely: found by title/author only');
+
   const late = feed.subscribe(() => undefined);
-  assert.equal(late.backlog.length, 13, 'a new screen gets what was already seen');
+  assert.equal(late.backlog.length, 14, 'a new screen gets what was already seen');
   sub.unsubscribe();
   late.unsubscribe();
   feed.stop();
+});
+
+test('a container followed again adds only lines it has not sent, nothing older than a day, in time order', async () => {
+  const H = 3_600_000;
+  let now = 100 * H;
+  // Each follow replays the container's whole log, as Docker's tail does, then waits.
+  const logs = new Map<string, { text: string; at: number }[]>([
+    ['sonarr', [{ text: '[Error] Indexer 19 returned 404', at: now - 30 * H }, { text: '[Warn] RSS sync gap', at: now - 2 * H }]],
+    ['plex', [{ text: 'ERROR: database is locked', at: now - H }]],
+  ]);
+  const stops = new Map<string, () => void>();
+  const follow = (name: string, _tail: number, onLine: (l: { stream: 'out' | 'err'; text: string; at?: number }) => void, signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      for (const l of logs.get(name) ?? []) onLine({ stream: 'out', ...l });
+      stops.set(name, resolve);
+      signal.addEventListener('abort', () => resolve());
+    });
+  const feed = new ProblemFeed(() => [...logs.keys()], follow, () => now);
+  try {
+    const seen: ProblemLine[] = [];
+    const sub = feed.subscribe((l) => seen.push(l));
+    assert.deepEqual(seen.map((l) => l.text), ['[Warn] RSS sync gap', 'ERROR: database is locked'], 'the 30-hour-old line is left out');
+
+    // Sonarr restarts: its stream ends, and the next scan follows it again.
+    logs.get('sonarr')!.push({ text: '[Error] Import failed', at: now - 1000 });
+    stops.get('sonarr')!();
+    await new Promise((r) => setImmediate(r));
+    now += 60_000;
+    (feed as unknown as { scan: () => void }).scan();
+    assert.deepEqual(seen.map((l) => l.text), ['[Warn] RSS sync gap', 'ERROR: database is locked', '[Error] Import failed'], 'only the new line');
+
+    // Every screen leaves, the feed stops, and a new screen starts it again.
+    sub.unsubscribe();
+    feed.stop();
+    const again: ProblemLine[] = [];
+    const next = feed.subscribe((l) => again.push(l));
+    assert.equal(again.length, 0, 'nothing sent twice');
+    assert.deepEqual(next.backlog.map((l) => l.text), ['[Warn] RSS sync gap', 'ERROR: database is locked', '[Error] Import failed'], 'the backlog is in time order');
+
+    // A day later the old lines have aged out of what a new screen is sent.
+    now += 24 * H;
+    assert.deepEqual(feed.subscribe(() => undefined).backlog, []);
+    next.unsubscribe();
+  } finally {
+    feed.stop();
+  }
 });

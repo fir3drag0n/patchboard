@@ -13,6 +13,8 @@ import { appStat } from '../lib/appstat.ts';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import { containerMap, isExternal } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
+import { usePhone } from '../lib/phone.ts';
+import { phoneCatalog } from '../../shared/order.ts';
 import { Icon } from './ui.tsx';
 import { alertLevelFor } from '../lib/attention.ts';
 
@@ -40,6 +42,8 @@ export function AppTiles({
 }) {
   const { snap } = useStore();
   const nums = useAppNumbers();
+  // A phone shows the apps in its own order, once arranged there.
+  const phone = usePhone();
   if (!snap) return <div className="tiles tiles-loading" aria-hidden />;
   const containers = containerMap(snap);
   const q = filter.trim().toLowerCase();
@@ -47,7 +51,7 @@ export function AppTiles({
 
   return (
     <div className={`tiles tiles-${size}`}>
-      {snap.catalog.groups.filter((g) => !groups || groups.includes(g.name)).map((g) => {
+      {(phone ? phoneCatalog(snap.catalog) : snap.catalog).groups.filter((g) => !groups || groups.includes(g.name)).map((g) => {
         const pairs = g.services.filter(match).map((s) => ({ s, st: appStat(s, snap, containers, numberText(nums[s.name])) }));
         if (!pairs.length) return null;
         // Catalog order is the default: positions stay put, so muscle memory works.
@@ -76,24 +80,18 @@ export function AppTiles({
   );
 }
 
-/** What the marks on a tile mean. */
+/** What the marks on a tile mean. The stylesheet shows a line only while a tile carries its mark. */
 export function TileLegend() {
   return (
     <p className="tile-legend">
-      <span>
+      <span className="lg-line-warn">
         <i className="lg-dot lg-warn" /> needs a look
       </span>
-      <span>
+      <span className="lg-line-crit">
         <i className="lg-dot lg-crit" /> down
       </span>
-      <span>
+      <span className="lg-line-update">
         <b className="tile-update">↑</b> newer image available
-      </span>
-      <span>
-        <code>29 ms</code> how fast the app answered
-      </span>
-      <span>
-        <code>Up 6 days</code> no link to check, so uptime
       </span>
     </p>
   );
@@ -115,7 +113,7 @@ function Tile({ s, stat, onEdit }: { s: Service; stat: ReturnType<typeof appStat
           </span>
         )}
       </span>
-      <span className={`tile-stat ${stat.mono ? 'mono' : ''}`}>{stat.text}</span>
+      <span className="tile-stat">{stat.text}</span>
     </>
   );
   const main =

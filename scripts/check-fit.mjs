@@ -169,6 +169,15 @@ function inspect({ scope, touch }) {
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       if (cy - 22 < (scope ? 0 : fixedTop) || cy + 22 > (scope ? vh : fixedBottom) || cx < 0 || cx > vw) continue;
+      // Scrolled out of a box that scrolls, as in a panel with more than fits:
+      // it is checked once scrolled into the box, not where it hides.
+      let hidden = false;
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+        if (!/auto|scroll/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+        const b = box.getBoundingClientRect();
+        if (cy < b.top || cy > b.bottom) { hidden = true; break; }
+      }
+      if (hidden) continue;
       // Words linked inside a sentence are exempt (WCAG 2.5.8, inline).
       if (el.matches('a') && el.closest('p, .settings-note, .lib-total, li.alert-detail') && !el.matches('.text-button, .section-action, .button')) continue;
       const hit = document.elementFromPoint(cx, cy);
@@ -227,8 +236,10 @@ try {
   assert(browser, 'Install Chrome/Chromium or set CHROMIUM_PATH');
 
   // A running install: sign in once, and share that session with every size.
+  // One with sign-in off has nothing to sign in to.
   let session;
-  if (live) {
+  const open = live && (await (await fetch(`${base}/api/session`)).json()).auth === 'none';
+  if (live && !open) {
     const ctx = await browser.newContext();
     const res = await ctx.request.post(`${base}/api/login`, { data: { password: process.env.FIT_PASSWORD ?? '' }, headers: { 'x-patchboard': 'action' } });
     assert(res.ok(), `sign-in at ${base} answered ${res.status()}`);
@@ -272,6 +283,16 @@ try {
         await drawn();
       };
       page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]));
+      // A live update can land between the drawn frame and the measurement,
+      // with a card's new height not yet given its rows. A real problem is
+      // still there a frame later; only those are reported.
+      const check = async (arg) => {
+        const bad = await page.evaluate(inspect, arg);
+        if (!bad.length) return bad;
+        await drawn();
+        const again = await page.evaluate(inspect, arg);
+        return bad.filter((p) => again.includes(p));
+      };
       const isTouch = !!size.hasTouch;
       for (const path of PAGES) {
         if (only && !only.split(',').includes(path)) continue;
@@ -283,7 +304,7 @@ try {
           continue;
         }
         await settle(900);
-        note(where, await page.evaluate(inspect, { scope: null, touch: isTouch }));
+        note(where, await check({ scope: null, touch: isTouch }));
 
         // Everything a button opens, one at a time, then closed again.
         const openers = await page.evaluate((skip) => {
@@ -326,9 +347,9 @@ try {
             return '[data-fit-panel]';
           });
           const at = `${where}, opened "${label}"`;
-          note(at, (await page.evaluate(inspect, { scope: null, touch: false })).filter((p) => p.startsWith('page')));
+          note(at, (await check({ scope: null, touch: false })).filter((p) => p.startsWith('page')));
           if (panel) {
-            note(at, await page.evaluate(inspect, { scope: panel, touch: isTouch }));
+            note(at, await check({ scope: panel, touch: isTouch }));
             await page.evaluate(() => document.querySelector('[data-fit-panel]')?.removeAttribute('data-fit-panel'));
           }
           if (page.url() !== before) {
@@ -358,7 +379,7 @@ try {
             await el.hover({ timeout: 2000 }).catch(() => {});
             await page.waitForTimeout(500);
             const label = ((await el.textContent().catch(() => '')) || '').trim().slice(0, 24);
-            note(`${where}, hovering "${label}"`, (await page.evaluate(inspect, { scope: null, touch: false })).filter((p) => !p.includes('cuts its text')));
+            note(`${where}, hovering "${label}"`, (await check({ scope: null, touch: false })).filter((p) => !p.includes('cuts its text')));
           }
           await page.mouse.move(0, 0);
         }

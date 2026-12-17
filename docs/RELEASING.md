@@ -15,8 +15,8 @@ image of its own.
 
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
 back a recent build. A weekly workflow, Prune images, keeps the newest ten
-of each and deletes older ones; releases, `edge`, `dev` and `latest` are
-never pruned.
+of each and deletes older ones. It never prunes releases, `edge`, `dev` or
+`latest`.
 
 ## Which tag to pull
 
@@ -72,6 +72,14 @@ few bold leads, as 1.0.0 and 1.1.0 do.
    `npm run test:a11y` for accessible names, reflow and high-contrast graphics.
    Run `npm run test:zoom` for browser zoom and enlarged-text checks, and
    `npm run test:fit` for anything that changes layout, taps or hovers.
+   Run `npm run test:wall` for anything a wall board shows: it opens every
+   wall layout on landscape and upright tablets in three languages. Run
+   `npm run test:household` for anything a household device shows: it opens
+   Home, Server, Monitor, Weather and every wall board on the Fire tablet's
+   screen, by touch and mouse, in large text and other languages. Run
+   `npm run test:steady` for Fit or anything that changes a page's height:
+   it watches the main pages with scrollbars showing, in every density, for
+   a layout that keeps changing on its own.
    See [Accessibility checks](ACCESSIBILITY.md) for coverage and manual checks.
 5. Run `npm run release:check -- v1.2.0`. It checks the tag against
    `package.json` and both lockfile versions, and requires one matching,
@@ -81,7 +89,7 @@ few bold leads, as 1.0.0 and 1.1.0 do.
    ```sh
    git checkout main
    git merge --ff-only dev
-   git tag v1.2.0
+   git tag -a v1.2.0 -m "Patchboard 1.2.0"
    git push --atomic origin main dev v1.2.0
    ```
 

@@ -3,7 +3,7 @@
 
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
-import { IgnoreButton } from '../components/Actions.tsx';
+import { IgnoreButton, StartButton } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -48,7 +48,7 @@ import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { locale } from '../lib/region.ts';
-import { t, tn } from '../lib/i18n.ts';
+import { t, tc, tn } from '../lib/i18n.ts';
 
 export function Home() {
   const { snap } = useStore();
@@ -57,6 +57,8 @@ export function Home() {
   // From a board fetched ahead when there is one, so a wall board drawn out
   // of sight (a household device's next page) is already a wall board.
   const [widgets, setWidgets] = useState<string[]>(() => cachedWidgetTypes(board, getAppearance().homeStatusSize));
+  /** How tightly the wall board below is drawn, for the status line. */
+  const [tight, setTight] = useState(0);
   // A wall board: one status line instead of the header, no tabs, and on a
   // household device no navigation either; swiping moves between pages.
   const wall = widgets.includes('@wall');
@@ -73,10 +75,10 @@ export function Home() {
       <h1 className="sr-only" data-bar={board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}>
         {snap.brand?.name || 'Patchboard'}, {board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}
       </h1>
-      <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} />
+      <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />
       {board === HOME_ID && <FirstRunSheet />}
       {!wall && <BoardTabs />}
-      <Board key={board} id={board} now={now} onWidgets={setWidgets} />
+      <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} />
     </div>
   );
 }
@@ -186,7 +188,7 @@ function HomeSkeleton() {
   );
 }
 
-function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { now: number; weatherOnBoard: boolean; attentionCard: boolean; attentionOff: boolean; slim?: boolean }) {
+function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tight }: { now: number; weatherOnBoard: boolean; attentionCard: boolean; attentionOff: boolean; slim?: boolean; tight?: boolean }) {
   const { snap } = useStore();
   const { data: weather } = useSource<WeatherData>('weather');
   const { clock24, temp: unit, homeClockSize, homeStatusSize, homeWeather, homeServer } = useAppearance();
@@ -220,7 +222,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
     return (
       <header className={`wall-status tone-${status.tone}`}>
         <span className="status-line">{status.text}</span>
-        {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} />}
+        {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} fewer={tight} />}
       </header>
     );
   }
@@ -272,7 +274,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
             <ol className="today-hours" aria-label={t('Next 24 hours')}>
               {[0, 3, 6, 9, 12, 15].map((i) => weather!.hours![i]).map((h, i) => (
                 <li key={h.time}>
-                  <span>{i === 0 ? t('Now') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
+                  <span>{i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
                   <b>{deg(h.temp, unit)}°</b>
                 </li>
               ))}
@@ -360,7 +362,7 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
       </span>
       <span className="header-hour-labels">
         {hours.filter((_, i) => i === 0 || i === Math.floor(hours.length / 2) || i === hours.length - 1).map((h, i) => (
-          <span key={h.time}><b>{deg(h.temp, unit)}°</b> {i === 0 ? t('Now') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 })}</span>
+          <span key={h.time}><b>{deg(h.temp, unit)}°</b> {i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 })}</span>
         ))}
       </span>
     </span>
@@ -371,7 +373,7 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
  * Needs attention in the header: compact problem links under the status line,
  * worst first, each one a link to its fix. Three show; the rest open in place.
  */
-function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
+function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fewer?: boolean }) {
   const readOnly = useStore().snap?.readOnly;
   const [all, setAll] = useState(false);
   // On a phone the why stays folded, like a tooltip: tap a line without a link to read it.
@@ -386,7 +388,9 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
   // Problems first, worst first; then quiet notes, like an app Patchboard
   // can't reach, in gray.
   const list = byUrgency(alerts);
-  const SHOWN = 3;
+  // Three, or every critical one when there are more: the worst is never behind the link.
+  // A wall too tall for its screen names only the critical ones, or the worst one, and counts the rest.
+  const SHOWN = Math.max(fewer ? 1 : 3, list.filter((a) => a.level === 'critical').length);
   const hidden = list.slice(SHOWN);
   // The rest open in a panel over the page, so the board below never moves.
   // Escape or a click elsewhere closes it, and focus goes back to the link.
@@ -412,6 +416,39 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
     return () => {
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [all]);
+  // The panel ends above the phone's tab bar, or the bottom of the screen,
+  // and scrolls inside when the rest run longer than the room under the
+  // link, as on a small phone at the large text size or on its side. With
+  // less than 160px left, the page scrolls to give it that much.
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!all || !el) return;
+    // The page can scroll while it is open, and the panel moves with it, so
+    // it fits again then, without scrolling the page itself.
+    const fit = (first = false) => {
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const tabs = document.querySelector<HTMLElement>('nav.nav');
+      const bar = tabs && getComputedStyle(tabs).position === 'fixed' ? tabs.getBoundingClientRect().top : Infinity;
+      const end = Math.min(window.innerHeight, bar > window.innerHeight / 2 ? bar : Infinity);
+      const keep = el.scrollTop;
+      el.style.maxHeight = '';
+      let room = end - el.getBoundingClientRect().top - 12;
+      if (first && room < 160 && el.getBoundingClientRect().height > room) {
+        window.scrollBy(0, 160 - room);
+        room = end - el.getBoundingClientRect().top - 12;
+      }
+      el.style.maxHeight = `${Math.floor(Math.max(room, first ? 160 : 0) / zoom)}px`;
+      el.scrollTop = keep;
+    };
+    const again = () => fit();
+    fit(true);
+    window.addEventListener('resize', again);
+    window.addEventListener('scroll', again, { passive: true });
+    return () => {
+      window.removeEventListener('resize', again);
+      window.removeEventListener('scroll', again);
     };
   }, [all]);
   if (!list.length) return null;
@@ -450,6 +487,8 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
           <span tabIndex={-1}>{body}</span>
         )}
         {!readOnly && a.subject && a.source === 'unifi' && <IgnoreButton name={a.subject} alert={a.id} ignored={false} compact />}
+        {/* A stopped container's fix is Start, so it sits in the sentence. One that keeps restarting needs its logs instead. */}
+        {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && a.say?.key === '{name} is not running' && <StartButton name={a.subject} />}
       </li>
     );
   };
@@ -672,9 +711,11 @@ export function FeedsBrief({ now }: { now: number }) {
 export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
   // Rows per server or client, so a busy evening doesn't push the board down.
   // Each heading already gives the full count.
-  const { limit = 6 } = useWidget();
+  const { limit = 6, fitted } = useWidget();
   /** Fit took every row: each service is its heading and one line of titles. */
   const compact = limit === 0;
+  /** Fit is saving room: a download client is its heading, which already gives the count and the speed. */
+  const tight = compact || !!fitted;
   const { snap: nowSnap } = useStore();
   /** Audiobookshelf and Navidrome open in their app, as Plex and Jellyfin do, when it has an address. */
   const listenHref = (id: string) => {
@@ -797,7 +838,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
       )}
       {busyClients.map((d) => {
         return (
-        <div className="now-block" key={d.id}>
+        <div className="now-block now-dl" key={d.id}>
           {/* The heading says what's happening; its Pause sits beside it, not inside it. */}
           <div className="now-head">
             <h3>
@@ -813,6 +854,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
             <PauseButton client={d} />
           </div>
           {!d.data.paused &&
+            !tight &&
             d.data.active.slice(0, limit).map((t) => (
               <div className="stream" key={t.name}>
                 <div className="stream-line">
@@ -822,12 +864,12 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
                 <Meter label={`${t.name} download progress`} value={t.progress * 100} level="ok" />
               </div>
             ))}
-          {!compact && !d.data.paused && d.data.active.length > limit && (
+          {!tight && !d.data.paused && d.data.active.length > limit && (
             <p className="now-foot now-more">
               <AppLink container={d.container}>{d.data.active.length - limit} more in {d.label}</AppLink>
             </p>
           )}
-          {!compact && d.data.kind !== 'usenet' && !d.data.paused && (
+          {!tight && d.data.kind !== 'usenet' && !d.data.paused && (
             <p className="now-foot">
               Seeding {d.data.seeding}, uploading at {speed(d.data.up)}
               {d.data.stalled ? `. ${d.data.stalled} stalled` : ''}.
@@ -1026,10 +1068,17 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
     const ctr = containerMap(snap).get(name);
     return !ctr || ctrState(ctr, serviceFor(snap, name)) !== 'down';
   };
+  const open = (c: ChangeEvent) => c.kind === 'container.stopped' && !over(c.subject);
+  // A short list keeps every stop that is still unexplained, then the newest of the rest,
+  // in the order they happened: trouble is the last thing a trimmed list drops.
+  const folded = foldChanges(changes);
+  const must = folded.filter((x) => open(x.c)).slice(0, limit);
+  const rest = folded.filter((x) => !must.includes(x)).slice(0, limit - must.length);
+  const rows = folded.filter((x) => must.includes(x) || rest.includes(x));
   return (
-    <Section title="Changes" className="changes-sec" count="last 48 hours">
+    <Section title="Changes" className="changes-sec" count="last 48 hours" action={{ label: 'Logs', to: '/logs' }}>
       <ul className="changes">
-        {foldChanges(changes).slice(0, limit).map(({ c, text, times }) => (
+        {rows.map(({ c, text, times }) => (
           <li key={c.id} className={`change change-${c.kind.split('.')[1]} ${c.kind === 'container.stopped' && over(c.subject) ? 'is-over' : ''}`}>
             <Link to={`/c/${c.subject}`}>
               <span className="change-text">

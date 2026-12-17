@@ -8,3 +8,5 @@ config
 *.md
 data-*
 docs
+site
+wrangler.jsonc

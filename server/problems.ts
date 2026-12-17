@@ -5,6 +5,7 @@
 // only lines that say something went wrong ever leave the server this way.
 
 import { redact } from './redact.ts';
+import { jsonMessage } from '../shared/feed.ts';
 
 export interface ProblemLine {
   at: number;
@@ -56,12 +57,22 @@ const KEEP = 150;
 const PER_MINUTE = 12;
 const LINGER_MS = 60_000;
 const RESCAN_MS = 60_000;
+// A line older than this is no longer news: a quiet container's last 40 lines
+// can be weeks old.
+const MAX_AGE = 24 * 60 * 60_000;
 
 export class ProblemFeed {
   private lines: ProblemLine[] = [];
   private listeners = new Set<(l: ProblemLine) => void>();
   private followers = new Map<string, AbortController>();
   private counts = new Map<string, { minute: number; n: number }>();
+  /**
+   * The newest line taken from each container, and every line at that same
+   * moment. A container followed again (after a restart, or when the feed
+   * starts back up) sends its last 40 lines once more; only what comes after
+   * these is new. Kept when the feed stops, for the same reason.
+   */
+  private last = new Map<string, { at: number; texts: Set<string> }>();
   private rescan?: ReturnType<typeof setInterval>;
   private stopTimer?: ReturnType<typeof setTimeout>;
 
@@ -81,7 +92,7 @@ export class ProblemFeed {
     this.listeners.add(onLine);
     if (!this.rescan) this.start();
     return {
-      backlog: [...this.lines],
+      backlog: this.lines.filter((l) => l.at >= this.now() - MAX_AGE),
       unsubscribe: () => {
         this.listeners.delete(onLine);
         if (!this.listeners.size) this.stopTimer = setTimeout(() => this.stop(), LINGER_MS);
@@ -104,6 +115,9 @@ export class ProblemFeed {
 
   /** Follow every running container not followed yet; a stopped one's stream ends by itself. */
   private scan(): void {
+    const old = this.now() - MAX_AGE;
+    this.lines = this.lines.filter((l) => l.at >= old);
+    for (const [name, l] of this.last) if (l.at < old) this.last.delete(name);
     for (const name of this.running()) {
       if (this.followers.has(name)) continue;
       const ac = new AbortController();
@@ -118,6 +132,12 @@ export class ProblemFeed {
   }
 
   private take(container: string, l: LogLine): void {
+    const at = l.at ?? this.now();
+    if (at < this.now() - MAX_AGE) return;
+    const prev = this.last.get(container);
+    if (prev && (at < prev.at || (at === prev.at && prev.texts.has(l.text)))) return;
+    if (prev && at === prev.at) prev.texts.add(l.text);
+    else this.last.set(container, { at, texts: new Set([l.text]) });
     const level = classify(l.text);
     if (!level) return;
     const minute = Math.floor(this.now() / 60_000);
@@ -125,9 +145,18 @@ export class ProblemFeed {
     if (c && c.minute === minute) {
       if (++c.n > PER_MINUTE) return;
     } else this.counts.set(container, { minute, n: 1 });
-    const line: ProblemLine = { at: l.at ?? this.now(), container, level, text: redact(l.text).slice(0, 300) };
-    this.lines.push(line);
+    // A JSON line keeps its message, which often comes last, before the line is cut to length.
+    const full = redact(l.text);
+    const text = (full.length > 300 && jsonMessage(full)) || full;
+    const line: ProblemLine = { at, container, level, text: text.slice(0, 300) };
+    // Kept in time order, so lines from a container followed late don't push
+    // newer ones out of the backlog.
+    let i = this.lines.length;
+    while (i > 0 && this.lines[i - 1].at > at) i--;
+    this.lines.splice(i, 0, line);
     if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP);
+    // Older than all of a full backlog: trimmed at once, so not news either.
+    if (!this.lines.includes(line)) return;
     for (const fn of this.listeners) fn(line);
   }
 }

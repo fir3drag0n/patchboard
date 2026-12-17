@@ -35,10 +35,24 @@ export function lang(): string {
   return CATALOGS[browser] ? browser : 'en';
 }
 
+/** Tell the browser and a screen reader which language the page is in. */
+export function markLang(): void {
+  if (typeof document !== 'undefined' && document.documentElement.lang !== lang()) document.documentElement.lang = lang();
+}
+
 /** The words in this device's language, with {name} filled in from `vars`. */
 export function t(english: string, vars?: Record<string, string | number>): string {
   const said = CATALOGS[lang()]?.[english] ?? english;
   return vars ? said.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : said;
+}
+
+/**
+ * A word that needs its own translation in one place, where the usual one
+ * doesn't fit: "Now" as the first hour of a forecast, which French writes
+ * "Maint." there. The catalog's key is the English, a bar and the place.
+ */
+export function tc(english: string, place: string): string {
+  return CATALOGS[lang()]?.[`${english}|${place}`] ?? t(english);
 }
 
 /**

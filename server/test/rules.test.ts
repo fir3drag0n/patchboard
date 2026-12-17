@@ -173,6 +173,23 @@ test('Diun notices flag matching containers and clear once the image changes', (
   assert.equal(pendingUpdates().sonarr, undefined);
 });
 
+test('an update mark outlasts a recreate with the same image and a host that does not answer', () => {
+  kvSet('image-updates', {});
+  const H = 3_600_000;
+  const sonarr = ctr('sonarr', { image: 'lscr.io/linuxserver/sonarr:latest', imageId: 'aaa' });
+  recordDiunNotice({ status: 'update', image: 'lscr.io/linuxserver/sonarr:latest' }, [sonarr]);
+  const t = Date.now();
+  // Compose removes it, then creates it again from the same image.
+  assert.equal(settleUpdates([], t), false);
+  assert.ok(pendingUpdates().sonarr, 'kept while it is missing');
+  assert.equal(settleUpdates([sonarr], t + 5000), false);
+  assert.ok(pendingUpdates().sonarr, 'kept: the same image came back');
+  // Missing for a day: it was removed for good.
+  settleUpdates([], t + H);
+  assert.equal(settleUpdates([], t + 26 * H), true);
+  assert.equal(pendingUpdates().sonarr, undefined);
+});
+
 test('catalog audit: flags dead entries, finds unlisted apps, skips plumbing', () => {
   const containers = [
     ctr('sonarr', { image: 'lscr.io/linuxserver/sonarr:latest' }),

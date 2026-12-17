@@ -122,6 +122,26 @@ the user chose, and an audit entry.
    depends on an integration, add a line to `ready` in `AddDrawer`, so
    Customize only offers it once the integration is on.
 
+## The site
+
+[patchboard.run](https://patchboard.run) is three static pages, the home
+page, `/docker` and `/integrations/truenas`, built from this repository by
+`site/build.mjs`, with their styles in `site/site.css`. They share one head,
+header, footer and install block in that file, and every asset is addressed
+from the site root so a page in a folder finds it. The integration list comes from `shared/integrations.ts`,
+the pictures from `docs/screenshots`, the social images from `docs/brand` and
+the numbers from the changelog and the tests. A change to any of those
+changes the site.
+
+Each integration's icon is a file in `site/icons` named after its id, such as
+`truenas.svg` or `qbit.png`, drawn to read on the dark page. The build stops
+when an integration has no icon or has two.
+
+`npm run site` builds it into `site/dist`, which Git ignores. `npm run
+site:check` builds it without the network and checks the page against the
+repository; CI runs that. Cloudflare builds and deploys the site from `dev`
+on each push, using `wrangler.jsonc`.
+
 ## Reporting a security problem
 
 Please don't open a public issue. SECURITY.md explains how to report one

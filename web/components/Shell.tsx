@@ -14,10 +14,11 @@ import { needsYou } from '../lib/attention.ts';
 import { serviceFor } from '../lib/services.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from './WallPages.tsx';
-import { t } from '../lib/i18n.ts';
+import { markLang, t } from '../lib/i18n.ts';
 import { adminPage, NAV, navPages, pickPhoneTabs } from '../lib/nav.ts';
 import { useTabStrips } from '../lib/strips.ts';
 import type { Snapshot } from '../../shared/types.ts';
+import { UpdatePill } from './UpdateAll.tsx';
 
 // On a phone the tab bar holds Home, Server, Stacks, then Reading once
 // Miniflux is set up (Upcoming until then), and More: every other page and
@@ -60,6 +61,8 @@ const isTyping = (el: EventTarget | null) =>
 
 export function Shell() {
   const { snap, live, failed, auth } = useStore();
+  // The page's language follows this device's choice.
+  useEffect(() => markLang());
   const [palette, setPalette] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [help, setHelp] = useState(false);
@@ -354,7 +357,7 @@ export function Shell() {
   const overItems = nav.filter((n) => over.includes(n.to));
   const inOver = overItems.some((m) => here === m.to || here.startsWith(`${m.to}/`));
   // More carries a dot when a page inside it has a count, so nothing waits unseen.
-  const dot = (items: { to: string }[]) => (items.some((m) => badges[m.to] > 0) ? <span className="nav-dot" role="img" aria-label={t('something new inside')} /> : null);
+  const dot = (items: { to: string }[]) => (items.some((m) => badges[m.to] > 0) ? <span className="nav-dot" role="img" title={t('something new inside')} aria-label={t('something new inside')} /> : null);
   useEffect(() => {
     if (!overOpen) return;
     const away = (e: PointerEvent) => !(e.target as Element).closest?.('.nav-over') && setOverOpen(false);
@@ -428,7 +431,13 @@ export function Shell() {
           </div>
         )}
         <div className="topbar-end">
-          {snap?.demo && <span className="pill demo-pill">{t('Demo data')}</span>}
+          {snap?.demo && (
+            <a className="pill demo-pill" href="https://patchboard.run/#install" target="_blank" rel="noreferrer" aria-label={t('Demo {version} · Install', { version: snap.self?.version ?? '' })} title={t('Patchboard {version} with sample data. Install it from patchboard.run.', { version: snap.self?.version ?? '' })}>
+              {/* A phone's header has room for the word only; the title keeps the rest. */}
+              <span className="demo-pill-long">{t('Demo {version} · Install', { version: snap.self?.version ?? '' })}</span>
+              <span className="demo-pill-short">{t('Demo')}</span>
+            </a>
+          )}
           {household ? (
             <span className="pill" title={`${snap?.household?.name}: this device can look, and switch lights and scenes, but not change the server`}>
               Household
@@ -440,6 +449,7 @@ export function Shell() {
               </span>
             )
           )}
+          <UpdatePill />
           <span className={`live ${live ? 'live-on' : ''}`} title={live ? 'Receiving live updates' : 'Reconnecting'}>
             {live ? t('Live') : failed ? t('Offline') : t('Connecting')}
           </span>
@@ -478,7 +488,10 @@ export function Shell() {
         ) : failed && !snap ? (
           <div className="fatal">
             <h1>Can't reach the Patchboard server</h1>
-            <p>The page loaded, but /api/snapshot didn't answer. Check that the container is running, then reload.</p>
+            <p>The page loaded, but the server didn't answer. Check that the container is running. This page asks again every few seconds and fills in when it answers.</p>
+            <button type="button" className="button" onClick={() => window.location.reload()}>
+              Reload now
+            </button>
           </div>
         ) : household && adminPage(location.pathname) ? (
           <Navigate to="/" replace />

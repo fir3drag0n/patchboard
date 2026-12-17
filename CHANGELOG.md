@@ -1,5 +1,402 @@
 # Changelog
 
+## 1.33.0 (2026-12-15)
+
+This release puts an old tablet back to work. Wall boards, and every page a
+household device can show, now fit small tablets and upright ones at every
+text size. It was tested on a 10th-generation Fire HD 8 running Fire OS
+7.3.3.1 with Fully Kiosk Browser. [Wall display](https://patchboard.run/wall-display)
+covers setting one up.
+
+![The clock and weather wall board on a tablet](https://raw.githubusercontent.com/sourpatchdad/patchboard/v1.33.0/docs/screenshots/wall-clock.webp)
+
+- **Wall boards fit small tablets at every text size.** A wall board too
+  tall for its screen now gives way a step at a time, each only while it
+  still runs past the bottom: less room between and inside the cards, a Home
+  Assistant tile's state beside its name instead of under it, shorter lists,
+  a download client's rows folded into its heading, on an upright tablet
+  Right now's services and the download clients two to a row, and last,
+  smaller posters. The text stays the size the device asked for. Every
+  count, control and warning stays on screen, and the status line names
+  only the most serious alerts and counts the rest.
+- **Wall boards fit an upright tablet.** Fit now runs on a wall board with a
+  single column, as an upright tablet shows it, and on a phone showing a
+  wall board. There the Weather card lets its hourly row go first, and its
+  days stay.
+- **Server fits a wall tablet.** A household device on a short screen on its
+  side, like a Fire HD 8, now shows Server in three columns with no top bar,
+  and the page fits without scrolling. Its machines sit in the strip along the
+  foot of the screen, left of the page dots, and keep their full height for a
+  finger. Busiest containers shows names a household device can't open as
+  plain words, so its rows are text height and nothing looks tappable that
+  isn't. On Home, Server, Monitor and Weather the page dots sit on a band of
+  their own, and the page ends above it.
+- **Wall cameras keep their pictures on screen.** The Cameras card counted
+  the gaps between its pictures as smaller than they are, so four rows ran
+  past the bottom of an upright tablet. Pictures also stay down to 160
+  pixels wide before the list of today's events gives up its room, where
+  they gave way at 200.
+- **Wall cameras and posters make room on a short screen.** On a wall board
+  with little room left at the bottom, the Cameras card gave its pictures
+  too little height and pushed the list of recent events below the screen.
+  It now hides that list when the pictures would otherwise be too small to
+  read. The Recently added shelf drops its captions and draws its posters
+  smaller before it pushes anything off the screen. The captions stay for
+  screen readers.
+- **Wall cameras use the room under a short last row.** Five cameras on a
+  tablet on its side sat three over two at the same size, with a band of
+  empty card below them. When the last row holds two or more pictures and
+  there is room under it, those pictures now widen to the edges of the
+  card. The pictures above them keep their size.
+- **A wall poster shelf no longer widens the page.** When the Recently added
+  shelf dropped its captions to fit, the captions of posters past the edge
+  of the shelf made the whole page scroll sideways.
+- **Sun and moon fits on any wall tablet.** On a tablet hung upright, the
+  moon drew over the sunrise and daylight times, and in German or Dutch the
+  long labels ran into the times beside them. The times now line up under
+  the longest label in any language, the card stacks the sun over the moon
+  when it is tall and narrow, and a long moon caption wraps under the moon.
+- **The weather chart keeps its temperatures clear of sunrise and sunset.**
+  On the full-screen weather display, a temperature written above the line
+  could run into the sunrise or sunset label over the chart, most often in
+  a longer language or at the large text size. A temperature that would
+  touch one is now written under the line at its own hour.
+- **French forecasts write Maint. for the first hour.** Maintenant was wider
+  than the first hour of a forecast and ran into the next one. Everywhere
+  else still says Maintenant.
+- **Four Home Assistant tiles keep an even grid.** A Home Assistant card
+  with four tiles shows them four across, two by two or one above another,
+  and no longer leaves one tile alone under a row of three.
+- **Home holds still at every density.** At the compact or large density,
+  a board near the height of the window could flicker without end: Fit
+  shortened the lists so the page fit, the scrollbar went away, Fit took the
+  wider page for new room and put the lists back, and the scrollbar
+  returned. Fit now measures the board and the scrollbar in the same units,
+  and lets a shift of under two pixels pass, so neither the scrollbar
+  coming and going nor the header growing a fraction of a pixel counts as
+  new room.
+- **The header's other alerts stay on a small screen.** Opening "N more"
+  on a small phone at the large text size, or on a phone on its side, made
+  a panel that ran past the bottom of the screen and under the tab bar. It
+  now ends above the tab bar and scrolls inside, so every alert can be
+  reached.
+- **Arrange buttons stay 44 pixels at the compact density.** On a touch
+  screen the move and size buttons came out 40 pixels square, because the
+  compact density shrinks the page to 90%.
+- **A new app icon, drawn as clean vectors.** The P is the same shape,
+  redrawn with crisp edges, given more room on its square and set in its
+  middle. Android gets its own maskable icon with the mark drawn smaller, so
+  a launcher that crops icons to a circle keeps all of it. The tab icon and
+  favicon are redrawn to match.
+- **Logs stay live when a container goes quiet.** A container's logs and the
+  Monitor feed stopped following it after 8 seconds without a new line, and
+  the page said "Couldn't read logs: aborted". Once Docker starts sending a
+  log, Patchboard now keeps it open for as long as the page is.
+- **Logs carry on after a restart.** The Logs page stopped at a container's
+  restart, or at a dropped connection, and said "It stopped here" while the
+  container ran on. It now picks the log up again from its last line, with
+  no line twice, and says it stopped only when the container has.
+- **The Monitor feed shows each problem once, and only from the last day.**
+  When the feed followed a container again, after a restart or when a screen
+  opened Monitor after a minute with none open, it added that container's
+  last 40 lines again, and on a quiet container those could be weeks old. A
+  screen that reconnected counted every line it already had as a repeat. The
+  feed now adds only lines it hasn't seen, leaves out any older than a day,
+  and keeps the newest by time.
+- **An update mark stays until the update is applied.** A container's
+  update mark cleared the moment Docker didn't list the container, which
+  happens for a few seconds whenever compose recreates it, and for every
+  container on another machine while that machine doesn't answer. A
+  recreate from the same image, or a host offline for a minute, lost the
+  mark for good, since Diun reports each new image once. The mark now
+  clears when the container runs a different image, or after it has been
+  gone a day.
+- **Open Frigate can go to a different address.** Patchboard used
+  FRIGATE_URL for both its own camera calls and the Open Frigate links, so
+  a Frigate it reaches on a Docker network, such as http://frigate:5000,
+  gave a link no browser could open. A new optional web address,
+  FRIGATE_WEB_URL, set in Settings or the environment, is where the links
+  go. Camera pictures and live views still come through FRIGATE_URL.
+- **What's new shows earlier releases.** The sheet now carries the
+  Patchboard mark beside its title, and under the newest notes it lists
+  the releases before it, one line each with its date. Tap one to read its
+  notes in place. GitHub still has every release, one link away. The
+  version at the foot of Home opens it when there is news, and the version
+  at the foot of Settings opens it any time.
+- **The demo's label fits a phone.** On a phone the demo's header label
+  reads Demo, so it no longer runs into the page title. Wider screens keep
+  the version and Install, and screenshots of Patchboard leave it out.
+- **Mute the Monitor feed.** A container that logs the same warning all day
+  no longer fills the feed. Mute beside the feed opens what is in it now,
+  by container, and quiets a whole container or one of its messages. Every
+  screen showing the feed follows, the label says how many are muted, and
+  the same sheet unmutes. Home and alerts still show everything. Each Mute
+  and Unmute is a full-height button, sized for a finger on a wall tablet.
+- **Long JSON log lines keep their message.** The feed cuts each line to
+  300 characters, and an app that logs long JSON (Audiobookshelf's Hardcover
+  sync, for one) puts its message at the end, so the feed showed the raw
+  start of the JSON. The message and error are now read before the cut.
+- **Updates can run the host's own Compose.** Patchboard runs the Compose
+  bundled in its image. When the host runs a different version, the two
+  can compute a different hash for the same service, so each recreates
+  containers the other started. Mount the host's docker compose binary
+  read-only and set COMPOSE_BINARY to its path, and updates, rollbacks and
+  Patchboard's own update run that one instead. Configuration has the lines.
+  It has to be a static build, as Docker's own releases are. Patchboard tries
+  the binary before it allows an update, so a glibc build, or a mount whose
+  host path is wrong, stops with the reason before anything is pulled.
+- **Patchboard checks the registries too.** Diun reports a new image once,
+  and only for the images it watches. Every 6 hours Patchboard now asks each
+  container's registry itself which image its tag points at, and marks the
+  containers Diun didn't. It compares the image for your machine's
+  processor, so a tag rebuilt only for another one isn't news. Diun's marks
+  stay as they are. Docker Hub, GitHub's registry, lscr.io and any other
+  registry work with no setup for a public image; for a private one, save
+  its sign-in in Settings, Connections, Diun. Settings shows when it last
+  looked and which containers it couldn't check, and UPDATE_CHECK_HOURS sets
+  the pace or turns it off.
+- **A demo starts over without restarting its container.** With
+  DEMO_RESET_MINUTES set, Patchboard now stops its demo server on the
+  schedule, empties the data folder and starts a fresh one, and pages open
+  at the time reload on their own. The container stays up and healthy, so
+  its restart count and its list of changes no longer fill with resets. The
+  log names each scheduled reset, and a demo server that stops on its own
+  is logged as a failure and started again; three in ten minutes stop the
+  container. The data folder is emptied only when the demo found it empty,
+  and a server that is not a demo takes the demo's mark off its folder.
+
+### Checks and tools
+
+- **Every page a household device can show is checked.** `npm run
+  test:household` opens Home, Server, Monitor, Weather and every wall board
+  at the Fire HD 8's real screen, 961 by 601, and at 960 by 600, by touch and
+  by mouse, in large text, German and Dutch, and Server with one, two and five
+  machines with long names. It fails a page that slides sideways, runs under
+  the page dots, or scrolls on Server, Monitor or a wall board below large
+  text. CI runs it after the wall check.
+- **Wall boards are checked on upright tablets.** `npm run test:wall` opens
+  every wall layout at three landscape and three upright sizes, in English,
+  German at the large text size and Dutch, and fails on words that collide
+  or leave their card. Its server clock and forecasts stand still, so a run
+  gives the same result every time.
+- **Pages are checked for holding still.** `npm run test:steady` watches the
+  main pages at eight screen sizes in every density with scrollbars
+  showing, and Home at every height from 600 to 1380, and fails on a page
+  that keeps moving.
+- **The wall pictures agree with each other.** `npm run screenshots --
+  --walls` takes the wall boards alone, from demos whose clock stands still
+  at 4:18 PM and at 11:40 PM, so the clocks, the forecast and the dimming
+  match from one picture to the next. It adds the Monitor page and Settings,
+  Devices with the tablet on, and the house wall shows six Home Assistant
+  tiles.
+
+## 1.32.1 (2026-12-13)
+
+- **The demo says which version it runs.** Its label in the header reads
+  Demo 1.32.1 · Install and goes to the install steps on patchboard.run,
+  so you can tell at a glance whether the hosted demo is current.
+- **Storage history stays with one pool.** Patchboard keeps storage history
+  for one pool, but every pool on the Server page showed it, and adding a
+  bigger pool, or TrueNAS missing a poll, could join two pools' numbers into
+  one line. The history now remembers which pool it follows and stays with
+  it while that pool exists. If the pool goes away, the history starts over
+  on the next one. The growth line and forecast show only under that pool,
+  on the Server page and in Monitor.
+
+## 1.32.0 (2026-12-13)
+
+- **A household device sees only what is pinned.** It could list every
+  Home Assistant entity in the house, including locks, alarms and who is
+  home, through the route the widget settings use. The server now refuses
+  that route to a household device. Reported privately as
+  GHSA-whrj-4hjf-7p2c.
+- **Arrange in six more languages.** The arrange bar, More, each card's
+  controls and New board now follow the language set in Settings, Look.
+  So do the layouts under Start over.
+- **A link for each integration.** Every row in docs/INTEGRATIONS.md has
+  its own anchor, so a link can point at one integration.
+- **Search engines leave Patchboard out.** Every page asks them not to
+  index it, so a dashboard on the internet, or the hosted demo, stays out of
+  search results.
+
+## 1.31.0 (2026-12-12)
+
+- **Arranging is easier to take back.** Removing a card while arranging
+  shows Undo in the bar. A card pinned to a column has up and down arrows,
+  which is how it moves. Reset to defaults in Settings, Look is a press
+  and hold. On a phone the board's foot says that holding a card
+  starts arranging, and More in the arrange bar shows every control.
+  More groups its controls: layout, then colors, then starting over. In a
+  widget's settings a phone says that Width and Column apply on wide
+  screens.
+- **Small fixes to errors.** When the server does not answer, the page
+  asks again every few seconds and has a Reload button. An alert
+  threshold outside its range, or a warning at or above its alarm, says
+  so at the field and Save waits for a number that fits. Save stays in
+  view while numbers are unsaved, and they survive a look at another tab.
+- **Smaller things.** Escape leaves Arrange when nothing has changed.
+  The page tells the browser which language it is in, so a screen reader
+  pronounces it right. Jump to finds Settings, Alerts by "threshold".
+  On a phone the undo line after a removal has its own row.
+- **The demo links to the install steps.** In demo mode the Demo data
+  label in the top bar opens patchboard.run.
+- **Connections shows what is on.** Each group lists the connections you
+  use and folds the rest behind one line, as phones already did. A
+  connection Patchboard can't reach leads its group.
+- **Start a stopped container from Home.** A container that is not
+  running has Start beside its line in Needs attention, so the fix is one
+  click. One that keeps restarting still opens its logs.
+- **Trouble stays on the board.** The Needs attention card has a tinted
+  outline while something is wrong and shows every critical problem, not
+  only the first three. A shortened Changes list keeps the stops nobody
+  has explained and has a link to Logs. On a phone each problem line is a
+  full-height tap target.
+- **Fit the window keeps the playback bars.** On a full board, Right now
+  used to fold to a line of titles before any other list lost a row. Now
+  its download rows fold first, since each client's heading has the count
+  and the speed, and the streams keep who is watching and how far in until
+  the other lists have no rows to spare.
+- **Patchboard has a site.** [patchboard.run](https://patchboard.run) shows
+  what the app does and lists every integration. The repository has a
+  Sponsor button.
+- **Overseerr or Jellyseerr is now Seerr.** The two projects merged, so
+  Settings, the Requests page and the docs use the one name. Nothing
+  changes in your setup: `OVERSEERR_URL` and `OVERSEERR_KEY` stay, and
+  Overseerr and Jellyseerr still work.
+- **A redrawn mark.** The P keeps its shape, with one stroke weight all the
+  way round, a narrower blue stem, and a slanted fold where the stem meets
+  the bowl. Home screen icons and the tab icon are redrawn from it, with
+  the P placed where its weight is so it looks centered on its tile. An
+  installed app or a saved bookmark may show the old one until the device
+  refreshes it. On an iPhone, remove the home screen icon and add it again.
+- **Update all tells you when it is done.** With a notification channel set
+  up, the end of a run sends one message: how many updated, which were
+  already newest, anything that failed and why, and how long it took. With
+  alerts set to critical only, it is sent only when something failed.
+
+## 1.30.0 (2026-12-11)
+
+- **Empty lists say so the same way.** Devices with none set up and Media
+  with nothing added yet use the plain sentence every other empty list
+  uses; Devices loses its dashed box.
+- **A status that changes fades in.** During Update all, a row's status and
+  the card's line fade over a moment when they change. With motion turned
+  off they change at once.
+- **One bar everywhere.** Storage, memory, playback and download bars are
+  the same 4px rounded track as Update all's. They were 3, 6 and 8px.
+- **Alerts on a wide screen.** Where alerts go and Weekly summary share a
+  row, on the same columns as the limits under them, and each channel's
+  description shows in full. Activity stops at a readable width, so the
+  time stays near what happened.
+- **Update all counts only what will run.** After "Stop after this one" the
+  title reads "Updating 3 of 3", not "3 of 5".
+- **Update on a Stacks row is a quiet word.** A column of solid buttons
+  stood out from the rows and competed with Update all, which is now the
+  page's one solid button. In a run, only the container being updated is
+  bright; those waiting or already newest step back.
+- **A finished Update all says what happened at a glance.** A container that
+  was checked and already ran the newest image gets a gray segment, not the
+  blue of one that was updated. A run of a minute or more shows its seconds
+  ("in 1 m 38 s"), and with no updates left the filter reads "Showing the
+  last update run".
+- **A busy button keeps its width.** Save, Test connection, Sign in and the
+  rest show a small ring and the working word in the space the label had, so
+  nothing beside them moves when they start or finish.
+- **A page opened cold shows where things will be.** Stacks, Server, Apps,
+  Library, Media, Requests and Ad blocking show their title and a few quiet
+  rows while the first data arrives, in place of a blank page. A quick load
+  shows nothing extra.
+- **Figures hold still.** Every number is set in fixed-width digits, so one
+  that changes never nudges the text beside it.
+- **Rows answer a finger.** On a touch screen a row that opens something
+  takes the raised tone while pressed, as it does under a pointer.
+- **Settings holds together on a wide screen.** Look no longer spreads six
+  thin columns across a large monitor with two sections stranded below. It
+  stops at a readable width, and the smaller sections sit in three groups:
+  how it looks (Type, Density, Service icons, App icon), Phone tabs, and
+  Language and region with Keyboard and Carry these settings. The language
+  and region selects share their edges. Connections still uses the full width.
+- **Update all.** With image updates showing on Stacks, hold Update all and
+  every waiting container updates in turn, on a phone or a wide screen. One
+  card says where the run is, with a segment of track per container; each row
+  says whether it is waiting, updating or done; and a pill in the top bar
+  follows the run to any page. "Stop after this one" lets the current update
+  finish and leaves the rest as they were. The server keeps the run, so a
+  reload or a second device picks it up where it is. Patchboard itself goes
+  last, and containers held back or not updatable from here are left out
+  and named.
+- **A rollback holds the line.** When an update came back unhealthy and
+  rolled itself back, the next queued update could start before the rollback
+  had finished. It now waits.
+- **The check that draws itself draws again.** A later animation of the same
+  name had replaced it, so the check after a saved setting simply appeared.
+- **Library rows are quieter on a wide screen.** Monitored, Search, Test and
+  Turn off are plain words that take the accent on hover, as on a phone and
+  on Downloads, in place of a boxed button on every row.
+- **Connections say less.** A connection saved in Patchboard no longer says
+  "Set up here" on its row; that is the usual case. One that comes from the
+  environment still says so.
+- **The Apps legend explains only the marks on the page.** With nothing down
+  there is no line about "down", and with no marks at all there is no legend.
+- **A finished download shows its size once.** The amount downloaded sat
+  beside the size and said the same thing; it now shows only while the
+  download is under way.
+- **Notes in the header carry no light.** A line such as "5 containers have
+  image updates" had an unlit light beside it that read as a smudge. When
+  every line is a note they sit flush with the text around them; beside a
+  real problem the space stays so titles line up.
+- **Reading on a phone: the first story sits in the list.** The gap under it
+  matches the gap between any two stories, and the date no longer ends in a
+  stray period.
+- **The layout check runs against an install with sign-in off.** It used to
+  stop at a sign-in that was not there.
+- **The layout check no longer fails on a frame nobody saw.** A live update
+  landing between a drawn frame and the measurement could show one card over
+  the next for an instant. A problem is now reported only when it is still
+  there a frame later.
+- **A held finger no longer highlights text.** On a touch screen nothing is
+  selectable except what is worth copying: fields, logs, code, release notes
+  and error text. The installed app also drops the link preview under a
+  hold. A mouse selects anything, as before.
+- **Six phone tabs show icons alone.** With five pages and More in the tab
+  bar, the labels step aside so no word has to shrink or clip. Five or fewer
+  keep their labels.
+- **One typeface, for names too.** Container, stack, disk and host names
+  read in the text face like any other name. Monospace is left for what gets
+  copied or typed exactly: logs, code, images, paths, and addresses or keys
+  in a field.
+- **App tiles say less.** A healthy tile shows its live number, or how long
+  it has been up. Response time shows only when an app takes a second or
+  more to answer, and stays on hover otherwise. The legend keeps only its
+  marks.
+- **Downloads reads like a list of things, not release names.** A row shows
+  "The Bear S04E04" with its picture size beside it. The full release name
+  and the ratio open with the row's details.
+- **Devices and Phone tabs explain less.** Notes that restated their labels
+  are gone, and the ones that matter show only when they apply: what a
+  device can do before the first one exists, and what an empty page list
+  means when it is empty.
+- **The tab icon lost its tile.** In a browser's tab and bookmarks bar the P
+  now sits on the bar itself, in dark ink on a light browser and light ink on
+  a dark one, redrawn so its edges stay sharp at bookmark size. The trouble
+  dot moved under the bowl so it no longer covers the letter. Home screen
+  icons keep their tile. A saved bookmark may show the old icon until the
+  browser refreshes it.
+- **Reading is a compact list on a phone.** Every story is a row: source,
+  age, headline and a small picture. The lead is the first row, not a picture
+  that fills the screen, and summaries are left to the article. A topic shows
+  five rows, and when there is only one topic the page lists it whole.
+- **A phone keeps its own Server sections.** Customize on a narrow screen
+  starts from the wide arrangement and saves apart from it, so hiding or
+  moving a section on the phone never changes the desktop, or the reverse.
+  Match the wide layout goes back to following it.
+- **A phone keeps its own Apps order.** Edit apps on a phone arranges the
+  groups and the apps in each for that screen size only, on the Apps page
+  and in Home's app tiles and icon row. Which group an app is in, what is
+  hidden and what things are called stay the same everywhere. A phone
+  follows the wide order until you arrange it there, and Match the wide
+  layout goes back to that.
+
 ## 1.29.0 (2026-12-10)
 
 Every page was gone over for this one, phones first: fewer lines, quieter

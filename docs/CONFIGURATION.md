@@ -25,15 +25,15 @@ You configure almost everything in the UI:
 
 ## Moving off files
 
-Started with a `.env` of keys and a `services.yaml`? Patchboard takes both
-over, so the UI is the one place you change things.
+If you started with a `.env` of keys and a `services.yaml`, Patchboard
+takes both over, so the UI is the one place you change things.
 
-1. **Settings, Connections, All connections: Save them in Patchboard.** Each
-   key is copied into the encrypted store and reads "Saved here too". The
-   `.env` still wins for now.
+1. **Settings, Connections, All connections: Save them in Patchboard.** Patchboard
+   copies each key into the encrypted store and marks it "Saved here too".
+   The `.env` still wins for now.
 2. **Settings, Connections, App catalog: Copy into Patchboard.** Every app,
-   with its group, order, icon and flags; links join the Links row. The file
-   is never edited.
+   with its group, order, icon and flags; links join the Links row. Patchboard
+   never edits the file.
 3. **Turn on a password** (Settings, Connections, Sign-in and keys) if you
    had `AUTH=password`.
 4. **Remove what was copied:** the `.env` (all but `TZ`), `services.yaml`,
@@ -57,7 +57,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `AUTO_ROLLBACK` | `1` | Not healthy within two minutes of an update: the previous image goes back, and Changes says so. `0` leaves it for you. |
 | `DEMO` | `0` | `1` runs on demo data. Outside requests: posters (TVmaze), pictures (Wikimedia), icons (jsDelivr). |
 | `DEMO_EMPTY` | `0` | With `DEMO=1`, starts like a fresh install so you can see the first run. |
-| `DEMO_RESET_MINUTES` | `0` | With `DEMO=1`, starts over this often (exits; Docker restarts it empty), so visitors never see each other's changes. [public-demo.yml](../examples/public-demo.yml) uses 30. |
+| `DEMO_RESET_MINUTES` | `0` | With `DEMO=1`, starts over this often, so visitors never see each other's changes. The container keeps running: Patchboard stops its demo server, empties `DATA_DIR` and starts a fresh one, and open pages reload. It empties only a folder it found empty when it first started. [public-demo.yml](../examples/public-demo.yml) uses 30. |
 
 ## Sign-in and safety
 
@@ -123,6 +123,31 @@ the left to yours:
 `POOL_PATH`, `DOCS_PATH` and `LOGS_PATH` point somewhere else instead, and
 `COMPOSE_ROOT` limits updates to one folder.
 
+Updates run the Compose bundled in the image. If the host runs a different
+version, the two can disagree about whether a service changed, and each
+recreates containers the other started. To run the host's own Compose,
+mount its binary read-only and set `COMPOSE_BINARY` to where you mounted it:
+
+```yaml
+    volumes:
+      - /usr/libexec/docker/cli-plugins/docker-compose:/usr/local/bin/host-compose:ro
+    environment:
+      - COMPOSE_BINARY=/usr/local/bin/host-compose
+```
+
+On the host,
+`docker info --format '{{range .ClientInfo.Plugins}}{{if eq .Name "compose"}}{{.Path}}{{end}}{{end}}'`
+prints where its Compose lives. Docker's own packages put it in
+`/usr/libexec/docker/cli-plugins` or `/usr/lib/docker/cli-plugins`.
+
+Patchboard's image is Alpine, so the binary has to be a static build.
+Docker's own releases are. A build linked against glibc, which some
+distributions ship, is there but can't start inside the image. To check
+on the host, `file <that path>` should say "statically linked". Patchboard
+tries the binary once before it allows an update, and when it can't start,
+the update button says so and nothing runs. Remove `COMPOSE_BINARY` and the
+mount to go back to the Compose in Patchboard's image.
+
 ## Host networking
 
 Wake-on-LAN sends its packet on your LAN, which a container reaches only on
@@ -169,7 +194,7 @@ dash.example.com {
 }
 ```
 
-`flush_interval -1` keeps live updates from being buffered. Add
+`flush_interval -1` stops Caddy from buffering live updates. Add
 `dash.example.com` in Settings, Connections, Sign-in and keys, or set
 `ALLOWED_HOSTS`, so Patchboard answers to the name.
 
@@ -219,7 +244,7 @@ night's square for that job. Audit reports in `LOGS_PATH/audit/` with a
 
 ## Themes
 
-Settings has five themes and a Custom one built from three colors. To add a
+Settings has six themes and a Custom one built from three colors. To add a
 theme to the code, add one entry to `web/lib/themes.ts`: dark and light color
 tokens and a type pairing. Keep `ok`, `warn` and `crit` distinct from the
 accent, and quiet text (`ink3`) at 4.5:1 or better on `bg`.

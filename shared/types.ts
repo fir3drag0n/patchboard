@@ -262,8 +262,8 @@ export interface UpdateJob {
   id: string;
   container: string;
   kind: 'update' | 'rollback';
-  /** `queued`: another update holds the slot; this one starts on its own when it ends. */
-  status: 'queued' | 'running' | 'done' | 'failed';
+  /** `queued`: another update holds the slot; this one starts on its own when it ends. `cancelled`: stopped while it waited, nothing changed. */
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   /** While queued: the container whose update runs first. */
   waitingFor?: string;
   steps: UpdateStep[];
@@ -276,6 +276,36 @@ export interface UpdateJob {
   from?: string;
   to?: string;
   error?: string;
+}
+
+/** One container in an Update all run. */
+export interface UpdateBatchItem {
+  container: string;
+  /**
+   * `current`: the pull found nothing newer. `skipped`: it can't be updated
+   * from here, and `reason` says why. `cancelled`: the run was stopped before
+   * its turn.
+   */
+  status: 'queued' | 'running' | 'done' | 'current' | 'failed' | 'skipped' | 'cancelled';
+  /** While running: the step it is on, and when that step began by the server's clock. */
+  step?: string;
+  stepStartedAt?: number;
+  /** Why it was skipped, or how it failed. */
+  reason?: string;
+}
+
+/** Update all: every waiting update, one after another. */
+export interface UpdateBatch {
+  id: string;
+  startedAt: number;
+  finishedAt?: number;
+  /** Something is still running or waiting. */
+  active: boolean;
+  /** Stop was asked: the running update finishes, the rest were let go. */
+  stopping?: boolean;
+  items: UpdateBatchItem[];
+  /** The server's clock when this copy was sent. */
+  serverNow: number;
 }
 
 /** Detail for one container, from `docker inspect`. Never includes env. */
@@ -319,6 +349,22 @@ export type Series = [number, number][];
 
 /** One service's last reachability check. */
 /** An image update Diun reported for a running container. */
+/** One container's image, as Patchboard's own registry check last found it. */
+export interface RegistryCheck {
+  at: number;
+  image: string;
+  state: 'current' | 'newer' | 'unknown';
+  reason?: string;
+}
+
+/** The last registry check, for Settings. */
+export interface RegistryCheckSummary {
+  at: number;
+  checked: number;
+  newer: string[];
+  unknown: { name: string; reason: string }[];
+}
+
 export interface ImageUpdate {
   image: string;
   at: number;
@@ -1707,6 +1753,8 @@ export interface Catalog {
   iconOverrides?: Record<string, string>;
   /** Apps with a live number set up in the UI. */
   statApps?: string[];
+  /** A phone's own order of the groups and the apps in each, once arranged there. */
+  phoneOrder?: { groups: string[]; apps: Record<string, string[]> };
 }
 
 export interface Links {
@@ -1719,6 +1767,10 @@ export interface Links {
 
 export interface Snapshot {
   demo: boolean;
+  /** A demo's start time. A page that sees it change reloads: the demo started over under it. */
+  demoStarted?: number;
+  /** Which pool the storage history follows, as "truenas:<name>" or "path:<mount>" (shared/pools.ts). */
+  poolHistory?: string | null;
   generatedAt: number;
   sources: Partial<Record<SourceId, SourceState>>;
   alerts: Alert[];
@@ -1735,6 +1787,8 @@ export interface Snapshot {
   ignored?: string[];
   /** Ids of alerts left out the same way: offline UniFi devices, until each is online again. */
   ignoredAlerts?: string[];
+  /** What the Monitor feed leaves out, on every screen: a container, or one message from it. */
+  feedMutes?: FeedMute[];
   /** This browser is a household device: it views, and may switch pinned lights and scenes when `lights` is true. */
   household?: { id: string; name: string; lights: boolean } & DeviceView;
   /** Settings, Alerts thresholds, so meters turn amber and red where alerts do. */
@@ -1757,6 +1811,15 @@ export interface Snapshot {
   firstRun?: boolean;
 }
 
+/** A container muted in the Monitor feed, or with `shape`, one message from it (shared/feed.ts). */
+export interface FeedMute {
+  who: string;
+  shape?: string;
+  /** The message as it read when muted, to show in the list. */
+  sample?: string;
+  at: number;
+}
+
 export type ServerEvent =
   | { type: 'source'; state: SourceState }
   | { type: 'sources'; sources: Snapshot['sources'] }
@@ -1767,6 +1830,7 @@ export type ServerEvent =
   | { type: 'pages'; pages: import('./pages.ts').Pages }
   | { type: 'brand'; brand: Brand }
   | { type: 'boards'; boards: import('./board.ts').BoardRef[]; changed?: string }
+  | { type: 'feedMutes'; mutes: FeedMute[] }
   // To one household device only: what it should show, changed from Settings.
   | ({ type: 'household'; id: string } & DeviceView);
 

@@ -50,7 +50,7 @@ import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
-import { t } from '../lib/i18n.ts';
+import { t, tc } from '../lib/i18n.ts';
 import { canTrimHeight } from './fit.ts';
 import { useDragSort } from '../lib/dragsort.ts';
 import type { DockerData, GlancesData, NutData, StatsData, SystemData, TruenasData, UptimeData, WeatherData } from '../../shared/types.ts';
@@ -73,9 +73,24 @@ import { JsonEditor, JsonWidgetView, parseConfig } from './JsonWidget.tsx';
 import { Attention, Changes, FeedsBrief, Inbox, NextUp, NowPlaying, RecentlyAdded, UpcomingBrief } from '../views/Home.tsx';
 import { HomeAssistantWidget, WakeWidget, UptimeWidget, DnsWidget, SpeedWidget, PhotosWidget, ProxmoxWidget, DrivesWidget, SyncWidget, HostsWidget, PowerWidget, StorageWidget, DockerHostsWidget, NetworkWidget, CalendarWidget, NotesWidget, BooksWidget, RequestsWidget } from './HomeWidgets.tsx';
 import { locale } from '../lib/region.ts';
+import { Busy } from '../components/Busy.tsx';
 
 const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 const GAP_PX = 24;
+/**
+ * The steps a wall board takes to fit a short screen, each only while it is
+ * still too tall (styles.css, .board[data-tight]), in this order: 1, less
+ * room between and inside the cards, and the status line names only the
+ * worst alerts; 2, a two-line Home Assistant tile set on one line; then the
+ * lists shorten (useFit); 3, a download client's rows fold into its heading,
+ * which says how many are downloading, and one in trouble stays; 4, on an
+ * upright tablet, Right now's services and the download clients two to a
+ * row; and only then do the posters get smaller. A count beside a heading
+ * stays: it says what a shortened list leaves out.
+ */
+const TIGHT = 4;
+/** The steps taken before any list is shortened. */
+const ROOM = 2;
 const NONE: Widget[] = [];
 
 // Boards seen on this device, so going back to one draws it at once and the
@@ -163,11 +178,19 @@ function useBoard(id: string) {
  * board gives back its last row's 24px gap, so the cards run to 16px from
  * the bottom of the screen: 16 - 20 - 24.
  */
+/** The board's gap under each card: 24px, less on a wall board drawn tight (useFit). */
+function rowGap(el: Element | null | undefined): number {
+  const board = el?.closest('.board');
+  return (board && parseFloat(getComputedStyle(board).getPropertyValue('--row-gap'))) || 24;
+}
+
 function footReserve(el: HTMLElement, zoom = 1): number {
   const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
   if (!foot) return 0;
   const cs = getComputedStyle(foot);
-  if (cs.position === 'fixed') return -28;
+  // A foot that slides in over the bottom takes no room: the lowest card's box may run on
+  // by the gap under it, which is empty, and a little more. 28 at the usual 24px gap.
+  if (cs.position === 'fixed') return -(rowGap(el) + 4);
   return foot.getBoundingClientRect().height + parseFloat(cs.marginTop) * zoom;
 }
 
@@ -184,6 +207,7 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
     if (!el) return;
     const cells = () => [...el.querySelectorAll<HTMLElement>(':scope > .cell')];
     const clear = () => {
+      delete el.dataset.filling;
       for (const c of cells()) {
         delete c.dataset.filled;
         delete c.dataset.level;
@@ -201,6 +225,9 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
     const run = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        // Whether this pass changed a card. The board is marked filling until a pass
+        // changes nothing, so the wall check waits for this as well as for Fit.
+        let changed = false;
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         const now = `${window.innerWidth}:${window.innerHeight}:${zoom}`;
         if (now !== size) {
@@ -214,8 +241,9 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
         // The same line Fit trims lists to, so a grown card never reads to Fit as one that's too tall.
         const reserve = footReserve(el, zoom);
         const line = (window.innerHeight - reserve - 20) / zoom;
-        // The card is the cell less its 24px gap below.
-        const room = (r: DOMRect) => Math.floor(line - spare - (r.top + window.scrollY) / zoom - 24);
+        // The card is the cell less its gap below.
+        const gap = rowGap(el);
+        const room = (r: DOMRect) => Math.floor(line - spare - (r.top + window.scrollY) / zoom - gap);
         // Learned only from a grown card that reaches lowest, is no taller than it was
         // asked to be, and was asked for exactly its room where it stands now. A card
         // whose own content is taller (cameras, a list Fit hasn't trimmed yet), or one
@@ -240,7 +268,7 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
         for (const { c } of all) if (c.firstElementChild) ro.observe(c.firstElementChild);
         const shares = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && a.right > b.left + 1;
         for (const { c, r } of all) {
-          if (c.dataset.filled === undefined) natural.set(c, r.height / zoom - 24);
+          if (c.dataset.filled === undefined) natural.set(c, r.height / zoom - gap);
           // The lowest card in every column it covers: nothing sits under it.
           const under = all.filter((o) => o.c !== c && o.r.top > r.top + 1 && shares(o.r, r));
           const last = !under.length;
@@ -254,7 +282,7 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
             // two such cards would hold each other up after the taller one shrank.
             const beside = all.filter((o) => o.c !== c && !o.leveled && o.r.top < next.r.top - 1 && shares(o.r, next.r) && !shares(o.r, r));
             const line = Math.max(0, ...beside.map((o) => o.r.bottom));
-            fill = Math.floor((line - r.top) / zoom - 24);
+            fill = Math.floor((line - r.top) / zoom - gap);
             level = line > r.bottom + 4 || (c.dataset.filled !== undefined && c.style.getPropertyValue('--fill') === `${fill}px`);
           }
           // A card drawn to the size of its room (Sun and moon, Countdown, the Weather
@@ -264,16 +292,24 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
           const sized = c.dataset.type === 'sky' || c.dataset.type === 'countdown' || !!c.querySelector('.wd-room');
           if ((last || level) && fill > 0 && (!sized || fill >= (natural.get(c) ?? 0) * 0.7)) {
             const v = `${fill}px`;
+            if (c.style.getPropertyValue('--fill') !== v || c.dataset.filled === undefined || level !== (c.dataset.level !== undefined)) changed = true;
             if (c.style.getPropertyValue('--fill') !== v) c.style.setProperty('--fill', v);
             c.dataset.filled = '';
             if (level) c.dataset.level = '';
             else delete c.dataset.level;
           } else if (c.dataset.filled !== undefined) {
+            changed = true;
             delete c.dataset.filled;
             delete c.dataset.level;
             c.style.removeProperty('--fill');
           }
         }
+        // A pass that changed something is followed by one that confirms it: a card asked
+        // for a new height may not resize at all, and nothing else would look again.
+        if (changed) {
+          el.dataset.filling = '';
+          run();
+        } else delete el.dataset.filling;
       });
     };
     ro.observe(el);
@@ -295,10 +331,21 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
  * scrolls anyway, so every list gets its full length back; except on a
  * wall board, which nobody scrolls, where the lists stay short. Starts over when
  * the window's size changes or the board is saved.
+ *
+ * A wall board that still runs past the screen is drawn tighter, a step at a
+ * time, and trimmed again after each (TIGHT). The text stays the size the
+ * device asked for, and every control and count stays; the room around them
+ * gives way instead.
  */
-function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false): { trim: Record<string, number>; posters: Record<string, number>; over: number } {
+function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false): { trim: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
   const [trim, setTrim] = useState<Record<string, number>>({});
   const [posters, setPosters] = useState<Record<string, number>>({});
+  /** Wall shelves whose posters are at their smallest and whose titles step aside. */
+  const [bare, setBare] = useState<Record<string, true>>({});
+  /** How tightly a wall board is drawn, 0 to TIGHT. */
+  const [tight, setTight] = useState(0);
+  /** Until when a change of room is the board's own tightening, not the window's. */
+  const tightening = useRef(0);
   /** Pixels still past the window once nothing more can be trimmed. */
   const [over, setOver] = useState(0);
   /** Trimmed as far as it goes and still too tall: stop, and show lists whole. */
@@ -313,14 +360,19 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   const lastCut = useRef<{ id: string; before?: number; height: number; expect: number } | null>(null);
   /** Widgets whose cuts bought nothing (a poster row, a list already shorter than its count). */
   const noGain = useRef(new Set<string>());
+  /** When Fit last changed the board (a step, smaller posters): it looks again soon for a while after. */
+  const acted = useRef(0);
   const shape = JSON.stringify(widgets.map(({ id, type, size, span, config }) => ({ id, type, size, span, config })).sort((a, b) => a.id.localeCompare(b.id)));
   useEffect(() => {
     setTrim({});
     setPosters({});
+    setBare({});
+    setTight(0);
     setOver(0);
     setGaveUp(false);
     lastCut.current = null;
     noGain.current = new Set();
+    delete el?.dataset.settled;
   }, [on, viewport, shape]);
   useEffect(() => {
     if (!on || !el) return;
@@ -329,22 +381,34 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     // Only available room matters. Observing the board's parent also catches
     // Welcome disappearing and board tabs appearing, without resetting when
     // Fit itself changes the board's height.
-    let room = '';
+    let room: number[] = [];
     const ro = new ResizeObserver(() => {
       const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
       // The width with the scrollbar's own counted back in: trimming that makes the page fit takes the
       // scrollbar away, and a board 15px wider is the same room, not a reason to start over. Counting
       // it as new room put the lists back, the scrollbar back, and Fit trimming again, forever.
+      // Both in screen pixels: at a density other than 100% the board's clientWidth is in the page's
+      // zoomed units and the scrollbar isn't, so the sum still moved and the loop came back.
       const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-      const next = `${el.getBoundingClientRect().top + window.scrollY}:${el.clientWidth + scrollbar}:${foot?.getBoundingClientRect().height ?? 0}`;
-      if (next === room) return;
+      const box = el.getBoundingClientRect();
+      const next = [box.top + window.scrollY, box.width + scrollbar, foot?.getBoundingClientRect().height ?? 0];
+      // A zoomed page also shifts by a fraction of a pixel when the board's height changes (the
+      // header above it grew 0.2px at the large density): that is the same room too.
+      if (room.length && next.every((v, i) => Math.abs(v - room[i]) < 2)) return;
+      // Drawing a wall tighter moves the board up under a tighter status line: the
+      // same window, not new room. Starting over would loosen it and tighten it, forever.
+      const self = performance.now() < tightening.current;
       room = next;
+      if (self) return;
       setTrim({});
       setPosters({});
+      setBare({});
+      setTight(0);
       setOver(0);
       setGaveUp(false);
       lastCut.current = null;
       noGain.current = new Set();
+      delete el.dataset.settled;
     });
     ro.observe(home);
     for (const child of home.children) if (!child.contains(el)) ro.observe(child);
@@ -358,6 +422,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     const check = () => {
       // Mid-drag or mid-resize the layout is in flux: wait for the drop.
       if (el.querySelector('.is-dragging, .is-resizing')) return;
+      // Marked again below once there is nothing left to do: the wall check waits for it.
+      delete el.dataset.settled;
       // Page coordinates, so a scrolled page measures the same as one at the top.
       // The foot (Customize, New board) stays on screen too.
       const reserve = footReserve(el);
@@ -401,7 +467,38 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         return c.dataset.filled !== undefined && !!body && body.getBoundingClientRect().height / zoom <= fill + 4;
       };
+      const spare = (x: { w: Widget; items: number; min: number }) => (x.w.type === 'now' ? x.items - 1 : x.items - x.min);
       const over = cells.filter((x) => x.r.bottom > floor && !asked(x.c)).sort((a, b) => b.r.bottom - a.r.bottom);
+      // An upright wall's Weather card lets its hourly row go before anything else:
+      // the days under it still say what's coming, and the card opens the forecast.
+      if (wall && one) {
+        for (const low of over) {
+          const card = cells.find((x) => x.w?.type === 'weather' && !bare[x.w.id] && x.r.top <= low.r.top && x.c.querySelector('.ww-hours'));
+          if (card?.w) {
+            acted.current = performance.now();
+            setBare((b) => ({ ...b, [card.w!.id]: true }));
+            return;
+          }
+        }
+      }
+      // Nobody scrolls a wall: one past the screen is drawn a step tighter, and measured
+      // again. A step with nothing to change on this board is passed over, so the board
+      // settles sooner: no Home Assistant tiles, no download rows, more than one column.
+      const changes = (step: number) =>
+        step === 2 ? !!el.querySelector('.ha-act') : step === 3 ? !!el.querySelector(".cell[data-type='downloads'] .dl-list:not(.dl-stuck) .dl-row") : step === 4 ? one && matchMedia('(min-width: 560px)').matches && !!el.querySelector('.now-block, .dl-group') : true;
+      const tighten = (upTo: number) => {
+        if (!wall || !over.length) return 0;
+        let step = tight + 1;
+        while (step <= upTo && !changes(step)) step++;
+        if (step > upTo) return 0;
+        acted.current = performance.now();
+        tightening.current = performance.now() + 1000;
+        noGain.current = new Set();
+        setTight(step);
+        return step;
+      };
+      // Less room around the cards first, and a tile on one line, before any list loses a row.
+      if (tighten(ROOM)) return;
       for (const low of over) {
         // Anything sharing its columns, at or above it, can make room. The
         // list with the most to spare goes first, so cuts spread evenly
@@ -420,42 +517,78 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
             const items = Math.max(1, Math.min(now, rows || now));
             // Height per row across the whole widget, for what a cut should save.
             const perRow = x.r.height / Math.max(1, blocks.length ? blocks.reduce((a, b) => a + b, 0) : rows || items);
+            // What Right now's download rows take, while Fit hasn't touched it yet: each
+            // client's heading already says how many and how fast, so they fold before anything else.
+            const fold = x.w!.type === 'now' && trim[x.w!.id] === undefined ? [...x.c.querySelectorAll('.now-dl .stream, .now-dl .now-foot:not(.crit-text)')].reduce((sum, row) => sum + row.getBoundingClientRect().height, 0) : 0;
             // Right now can go to no rows at all: each service folds to one line, its heading
             // and what's playing, which still answers who's watching.
-            return { ...x, w: x.w!, now, items, perRow, min: x.w!.type === 'now' || x.w!.type === 'weather' ? 0 : (lim?.[1] ?? Infinity) };
+            // Weather's days set side by side, as on a wide card, are one row: dropping
+            // some leaves the row as tall as before, so they go together or not at all.
+            const days = [...x.c.querySelectorAll('.ww-days > li')].map((d) => d.getBoundingClientRect().top);
+            const row = x.w!.type === 'weather' && days.length > 1 && !canTrimHeight(days);
+            return { ...x, w: x.w!, now, items, perRow, fold, row, min: x.w!.type === 'now' || x.w!.type === 'weather' ? 0 : (lim?.[1] ?? Infinity) };
           })
-          .filter((x) => x.items > x.min)
-          // Right now folds first: one line per service still says who's
-          // watching, so the other lists keep their rows. Then the list with
-          // the most to spare; Weather's days only once the lists have given all they can.
-          .sort((a, b) => Number(b.w.type === 'now') - Number(a.w.type === 'now') || Number(a.w.type === 'weather') - Number(b.w.type === 'weather') || b.items - b.min - (a.items - a.min) || b.r.height - a.r.height)[0];
+          .filter((x) => x.fold > 0 || x.items > x.min)
+          // Right now's download rows fold first. Then the list with the most to
+          // spare, and Right now counts its last row per service as not spare: who is
+          // watching and how far in outlasts another list's sixth row, and folds to a
+          // line of titles only when the lists have nothing left. Weather's days go last.
+          .sort((a, b) => Number(b.fold > 0) - Number(a.fold > 0) || Number(a.w.type === 'weather') - Number(b.w.type === 'weather') || spare(b) - spare(a) || b.r.height - a.r.height)[0];
         if (!pick) continue;
+        if (pick.fold > 0) {
+          lastCut.current = { id: pick.w.id, before: undefined, height: pick.r.height, expect: pick.fold };
+          setTrim((t) => ({ ...t, [pick.w.id]: pick.now }));
+          return;
+        }
         const need = Math.ceil((low.r.bottom - floor) / pick.perRow);
-        const step = Math.max(1, Math.min(need, Math.ceil((pick.items - pick.min) / 2)));
+        const step = pick.row ? pick.items : Math.max(1, Math.min(need, Math.ceil((pick.items - pick.min) / 2)));
         lastCut.current = { id: pick.w.id, before: trim[pick.w.id], height: pick.r.height, expect: step * pick.perRow };
         setTrim((t) => ({ ...t, [pick.w.id]: Math.max(pick.min, pick.items - step) }));
         return;
       }
+      // Download rows fold into their clients' headings, and an upright tablet's cards set
+      // two to a row, before a poster gets smaller: neither loses a picture.
+      if (tighten(TIGHT)) return;
       // Keep every item in a horizontal shelf. When rows alone cannot fit,
       // reduce artwork size with its aspect ratio intact, never its count.
+      // A wall shelf whose titles have gone can take its posters down to 64px.
+      const least = (id?: string) => (wall && id && bare[id] ? 64 : 96);
+      // In the page's own pixels, as the poster size is set: measured on screen at the large
+      // density, a 96px poster reads 105px, still above its least, and asking for 96 again
+      // changed nothing, so Fit stopped there with the board past the screen.
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const artOf = (c: HTMLElement) => (c.querySelector('.posters .poster')?.getBoundingClientRect().height ?? 0) / zoom;
       for (const low of over) {
-        const shelf = cells.find((x) => x.w?.type === 'recent' && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && (x.c.querySelector('.posters .poster')?.getBoundingClientRect().height ?? 0) > 97);
-        const art = shelf?.c.querySelector('.posters .poster')?.getBoundingClientRect();
-        if (shelf?.w && art) {
-          setPosters((p) => ({ ...p, [shelf.w!.id]: Math.max(96, Math.floor(art.height - (low.r.bottom - floor) - 4)) }));
+        const shelf = cells.find((x) => x.w?.type === 'recent' && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && artOf(x.c) > least(x.w.id) + 1);
+        if (shelf?.w) {
+          acted.current = performance.now();
+          setPosters((p) => ({ ...p, [shelf.w!.id]: Math.max(least(shelf.w!.id), Math.floor(artOf(shelf.c) - (low.r.bottom - floor) / zoom - 4)) }));
           return;
+        }
+      }
+      // Nobody scrolls a wall: a shelf at its smallest posters that still runs past the
+      // screen lets its titles go, and keeps the posters, which carry their titles in the art.
+      if (wall) {
+        for (const low of over) {
+          const shelf = cells.find((x) => x.w?.type === 'recent' && !bare[x.w.id] && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && x.c.querySelector('.posters .poster-title'));
+          if (shelf?.w) {
+            acted.current = performance.now();
+            setBare((b) => ({ ...b, [shelf.w!.id]: true }));
+            return;
+          }
         }
       }
       setOver(over.length ? Math.round(over[0].r.bottom - floor) : 0);
       // Arranging keeps the counts you see and only reports the overflow; the
       // lists get their full length back once you're viewing again.
       if (over.length && !arranging) setGaveUp(true);
+      if (cells.length) el.dataset.settled = '';
     };
     let frame = 0;
     const queue = () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
-      // Mid-sequence (a cut just made), measure again sooner so Fit settles fast.
+      // Mid-sequence (a cut or a step just made), measure again sooner so Fit settles fast.
       timer = window.setTimeout(() => {
         // Then wait for a frame to be drawn. Each card's place on the grid follows its
         // height a frame behind (a ResizeObserver, which only runs when the browser draws),
@@ -465,7 +598,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         frame = requestAnimationFrame(() => {
           timer = window.setTimeout(check, 0);
         });
-      }, lastCut.current ? 30 : 90);
+      }, lastCut.current || performance.now() - acted.current < 400 ? 30 : 90);
     };
     const ro = new ResizeObserver(queue);
     ro.observe(el);
@@ -475,10 +608,10 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
     };
-  }, [on, el, widgets, trim, posters, gaveUp, arranging, wall]);
-  if (!on) return { trim: {}, posters: {}, over: 0 };
+  }, [on, el, widgets, trim, posters, bare, tight, gaveUp, arranging, wall, one]);
+  if (!on) return { trim: {}, posters: {}, bare: {}, tight: 0, over: 0 };
   // Nobody scrolls a wall: lists stay at their shortest there, so as much of the board as can be is on screen.
-  return gaveUp && !wall ? { trim: {}, posters: {}, over } : { trim, posters, over };
+  return gaveUp && !wall ? { trim: {}, posters: {}, bare: {}, tight: 0, over } : { trim, posters, bare, tight, over };
 }
 
 /** Align close-sized reading/calendar cards without adding more than 48px. */
@@ -496,7 +629,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string): Recor
         const body = cell.querySelector<HTMLElement>('.cell-body')!;
         const content = body.firstElementChild;
         const style = getComputedStyle(body);
-        const height = (content?.getBoundingClientRect().height ?? 0) / zoom + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 24;
+        const height = (content?.getBoundingClientRect().height ?? 0) / zoom + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el);
         return { id: cell.id.slice(2), rect, top: rect.top, height, extra: Math.max(0, rect.height / zoom - height) };
       });
       const room = freeRoom + Math.max(0, ...cards.map((card) => card.extra));
@@ -524,7 +657,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string): Recor
   return aligned;
 }
 
-export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: number; onWidgets?: (types: string[]) => void }) {
+export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
   const { board, custom, missing, save } = useBoard(id);
@@ -590,16 +723,34 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   const [notice, setNotice] = useState('');
   // Said to a screen reader after a move or removal in Arrange board.
   const [said, setSaid] = useState('');
+  /** The card removed last while arranging, and where it sat, so one click puts it back. */
+  const [undo, setUndo] = useState<{ w: Widget; at: number } | null>(null);
   useEffect(() => {
     setDraft(null);
     setError('');
     setNotice('');
   }, [id]);
   const editing = draft !== null;
+  // Undo belongs to one round of arranging.
+  useEffect(() => {
+    if (!editing) setUndo(null);
+  }, [editing]);
   // Ask before discarding unsaved arranging: leaving the page, the
   // tab, or switching boards.
   const dirty = editing && !quick && JSON.stringify(draft) !== JSON.stringify(board);
   useLeaveGuard(dirty, 'Leave without saving your changes to this board?');
+  // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
+  const leave = useRef(doneArranging);
+  leave.current = doneArranging;
+  useEffect(() => {
+    if (!editing || quick || dirty) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      leave.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, quick, dirty]);
   const shown = draft ?? board;
   // The board's colors while it's on screen, and a draft's while arranging.
   const lookKey = JSON.stringify(shown?.look ?? null);
@@ -645,8 +796,10 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   const cols = boardW ? Math.min(chosen, Math.max(1, Math.floor((boardW + GAP_PX) / (MIN_COLUMN_PX + GAP_PX)))) : chosen;
   /** One column's width as drawn, for previews at the size they'll be on this board. */
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
-  const { trim, posters, over } = useFit(!!shown?.fit && cols > 1, boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall);
-  useWallFill(!!shown?.wall && !!shown?.fit && cols > 1 && !editing, boardEl);
+  const { trim, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall, cols === 1);
+  // The status line above names fewer alerts on a wall drawn tighter.
+  useEffect(() => onTight?.(tight), [tight]);
+  useWallFill(!!shown?.wall && !!shown?.fit && !editing, boardEl);
   const alignedHeights = useListCardAlignment(boardEl, shown?.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') ?? '');
   const short = over;
   const sort = useDragSort('cell', () => {}, { onPoint: (drag, x, y) => {
@@ -733,7 +886,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               upward from the bottom, so nothing under your finger moves. */}
           {draft.fit && short > 4 && (
             <p className="drawer-note board-short">
-              {short < 120 ? 'A little too tall to fit, even with lists at their shortest,' : 'Too tall to fit, even with lists at their shortest,'} {draft.wall ? 'so the lowest cards run below the screen.' : 'so lists stay full length and the page scrolls.'} {tiles ? 'Apps as icons, or moving a widget to another board, would make room.' : 'Moving a widget to another board would make room.'}
+              {short < 120 ? t('A little too tall to fit, even with lists at their shortest,') : t('Too tall to fit, even with lists at their shortest,')} {draft.wall ? t('so the lowest cards run below the screen.') : t('so lists stay full length and the page scrolls.')} {tiles ? t('Apps as icons, or moving a widget to another board, would make room.') : t('Moving a widget to another board would make room.')}
             </p>
           )}
           <div className="board-bar-row">
@@ -744,30 +897,46 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               ref={(el) => {
                 if (el && !quick && document.activeElement?.closest('.board-foot')) el.focus({ preventScroll: true });
               }}
-              aria-label="Board name"
+              aria-label={t('Board name')}
               maxLength={32}
-              value={draft.name ?? (home ? 'Home' : '')}
-              placeholder="Name this board"
+              value={draft.name ?? (home ? t('Home') : '')}
+              placeholder={t('Name this board')}
               onChange={(e) => setDraft((d) => (d ? { ...d, name: e.target.value } : d))}
             />
-            <span className="board-bar-hint">Drag into a column, then above or below another card. Hover or focus for controls.</span>
+            <span className="board-bar-hint">{t('Drag into a column, then above or below another card. Hover or focus for controls.')}</span>
             {error && <span className="crit-text" role="alert">{error}</span>}
             {notice && !error && <span className="drawer-note">{notice}</span>}
+            {undo && !draft.widgets.some((x) => x.id === undo.w.id) && (
+              <span className="drawer-note board-undo">
+                {t('{name} removed.', { name: undo.w.config?.title || t(WIDGET_INFO[undo.w.type].name) })}{' '}
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    update((ws) => [...ws.slice(0, undo.at), undo.w, ...ws.slice(undo.at)]);
+                    setSaid(t('{name} is back.', { name: undo.w.config?.title || t(WIDGET_INFO[undo.w.type].name) }));
+                    setUndo(null);
+                  }}
+                >
+                  {t('Undo')}
+                </button>
+              </span>
+            )}
             {/* The everyday moves stay in this row; columns, fit, layouts and reset wait under More. */}
             <button type="button" className="button button-quiet board-add" onClick={() => setAdding(true)}>
-              Add widget
+              {t('Add widget')}
             </button>
             <button type="button" className="text-button board-tools-toggle" aria-expanded={tools} aria-controls="board-tools" onClick={() => setTools(!tools)}>
               {/* One label; aria-expanded and the pressed look say whether it's open. */}
-              More
+              {t('More')}
             </button>
             {dirty ? (
-              <HoldButton className="text-button" danger hint="Hold to discard changes" onConfirm={doneArranging}>
-                Discard changes
+              <HoldButton className="text-button" danger hint={t('Hold to discard changes')} onConfirm={doneArranging}>
+                {t('Discard changes')}
               </HoldButton>
             ) : (
               <button type="button" className="text-button" onClick={doneArranging}>
-                Cancel
+                {t('Cancel')}
               </button>
             )}
             <button
@@ -780,25 +949,26 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                 else doneArranging();
               }}
             >
-              Save
+              {t('Save')}
             </button>
           </div>
           <div id="board-tools" className={`board-bar-row board-bar-tools ${tools ? 'is-open' : ''}`}>
             <button type="button" className="button button-quiet board-add-phone" onClick={() => setAdding(true)}>
-              Add widget
+              {t('Add widget')}
             </button>
             {draft.widgets.filter((w) => w.type === 'attention' && w.config?.style !== 'card' && homeStatusSize !== 'hidden').map((w) => (
               <Fragment key={w.id}>
-                <button type="button" className="button button-quiet" onClick={() => setSetting(w.id)}>Edit Needs attention</button>
+                <button type="button" className="button button-quiet" onClick={() => setSetting(w.id)}>{t('Edit Needs attention')}</button>
                 {!home && (
-                  <button type="button" className="button button-quiet" onClick={() => (update((ws) => ws.filter((x) => x.id !== w.id)), setSaid('Needs attention removed.'))}>
-                    Remove Needs attention
+                  <button type="button" className="button button-quiet" onClick={() => (update((ws) => ws.filter((x) => x.id !== w.id)), setSaid(t('{name} removed.', { name: t('Needs attention') })))}>
+                    {t('Remove Needs attention')}
                   </button>
                 )}
               </Fragment>
             ))}
-            <span className="board-cols" role="group" aria-label="Columns">
-              <span>Columns</span>
+            <div className="board-tools-group" role="group" aria-label={t('Layout')}>
+            <span className="board-cols" role="group" aria-label={t('Columns')}>
+              <span>{t('Columns')}</span>
               <span className="seg">
                 {[2, 3, 4, 5, 6].map((n) => (
                   <button
@@ -815,40 +985,44 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                   </button>
                 ))}
               </span>
-              {cols < chosen && <small>{cols} fit in this window</small>}
+              {cols < chosen && <small>{t('{n} fit in this window', { n: cols })}</small>}
             </span>
             {footPhone && draft.phone && (
-              <button type="button" className="text-button" title="Drop this phone order and follow the board's order on wider screens again." onClick={() => setDraft((d) => (d ? { ...d, phone: undefined } : d))}>
-                Match the wide layout
+              <button type="button" className="text-button" title={t("Drop this phone order and follow the board's order on wider screens again.")} onClick={() => setDraft((d) => (d ? { ...d, phone: undefined } : d))}>
+                {t('Match the wide layout')}
               </button>
             )}
-            <label className="check board-fit" title="Lists show fewer items so the board ends at the bottom of the window. Phones still scroll.">
+            <label className="check board-fit" title={t('Lists show fewer items so the board ends at the bottom of the window. Phones still scroll.')}>
               <input type="checkbox" checked={!!draft.fit} onChange={(e) => setDraft((d) => (d ? { ...d, fit: e.target.checked || undefined } : d))} />
-              Fit the window
+              {t('Fit the window')}
             </label>
-            <label className="check board-fit" title="For a tablet or screen on the wall: one status line in place of the header, no tabs, and kept off Home's tabs. A household device also drops the navigation and swipes between its pages.">
+            <label className="check board-fit" title={t("For a tablet or screen on the wall: one status line in place of the header, no tabs, and kept off Home's tabs. A household device also drops the navigation and swipes between its pages.")}>
               <input type="checkbox" checked={!!draft.wall} onChange={(e) => setDraft((d) => (d ? { ...d, wall: e.target.checked || undefined } : d))} />
-              For a wall screen
+              {t('For a wall screen')}
             </label>
+            </div>
+            <div className="board-tools-group" role="group" aria-label={t('Colors')}>
             <BoardColors look={draft.look} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} />
+            </div>
+            <div className="board-tools-group" role="group" aria-label={t('Start over')}>
             <select
               className="field starter-pick"
-              aria-label="Start over from a layout"
+              aria-label={t('Start over from a layout')}
               value=""
               onChange={(e) => {
                 const st = STARTERS.find((x) => x.id === e.target.value);
                 if (!st) return;
                 setDraft({ ...forThisServer(st.board, snap), name: draft.name });
                 const gone = leftOut(st.board, snap);
-                setNotice(gone.length ? `Left out ${gone.join(', ')} until their apps are connected.` : '');
+                setNotice(gone.length ? t('Left out {names} until their apps are connected.', { names: gone.join(', ') }) : '');
               }}
             >
               <option value="" disabled>
-                Start over from a layout
+                {t('Start over from a layout')}
               </option>
               {STARTERS.map((st) => (
                 <option key={st.id} value={st.id}>
-                  {st.name}: {st.about}
+                  {t(st.name)}: {t(st.about)}
                 </option>
               ))}
             </select>
@@ -856,20 +1030,20 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               <HoldButton
                 className="text-button"
                 danger
-                hint="Hold to reset"
+                hint={t('Hold to reset')}
                 onConfirm={async () => {
                   const err = await save(null);
                   if (err) setError(err);
                   else setDraft(null);
                 }}
               >
-                Reset to default
+                {t('Reset to default')}
               </HoldButton>
             ) : (
               <HoldButton
                 className="text-button"
                 danger
-                hint="Hold to delete"
+                hint={t('Hold to delete')}
                 onConfirm={async () => {
                   const err = await save(null);
                   if (err) return setError(err);
@@ -877,14 +1051,15 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                   navigate('/');
                 }}
               >
-                Delete this board
+                {t('Delete this board')}
               </HoldButton>
             )}
+            </div>
           </div>
         </div>
       )}
 
-      <div className="board" ref={setBoardEl} data-cols={cols} data-fit={!!shown.fit && cols > 1 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="board" ref={setBoardEl} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={tight || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {visibleWidgets.map((w) => {
           const peers = w.column && !footPhone ? visibleWidgets.filter((other) => other.column === w.column) : visibleWidgets;
           return (<Cell
@@ -898,19 +1073,20 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             chosen={chosen}
             limit={trim[w.id]}
             posterHeight={posters[w.id]}
+            bare={bare[w.id]}
             alignedHeight={alignedHeights[w.id]}
             onMove={(from, to) => {
               if (!peers[from] || !peers[to]) return;
               if (footPhone) movePhone(peers[from].id, peers[to].id);
               else move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
-              const name = w.config?.title || WIDGET_INFO[w.type].name;
-              setSaid(`${name} moved to ${to + 1} of ${peers.length}.`);
+              const name = w.config?.title || t(WIDGET_INFO[w.type].name);
+              setSaid(t('{name} moved to {n} of {count}.', { name, n: to + 1, count: peers.length }));
               // Focus stays with the widget: the same arrow, or the other one at an end.
               const later = to > from;
               setTimeout(() => {
                 const cell = document.getElementById(`w-${w.id}`);
-                const same = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? 'Move later' : 'Move earlier'}"]`);
-                const other = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? 'Move earlier' : 'Move later'}"]`);
+                const same = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? t('Move later') : t('Move earlier')}"]`);
+                const other = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${later ? t('Move earlier') : t('Move later')}"]`);
                 (same && !same.disabled ? same : other)?.focus();
               }, 30);
             }}
@@ -919,8 +1095,9 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               // Focus goes to the neighbor's controls, not the page.
               const at = peers.indexOf(w);
               const next = peers[at + 1] ?? peers[at - 1];
+              setUndo({ w, at: draft?.widgets.findIndex((x) => x.id === w.id) ?? 0 });
               update((ws) => ws.filter((x) => x.id !== w.id));
-              setSaid(`${w.config?.title || WIDGET_INFO[w.type].name} removed.`);
+              setSaid(t('{name} removed.', { name: w.config?.title || t(WIDGET_INFO[w.type].name) }));
               setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn') : document.querySelector<HTMLButtonElement>('.board-bar button'))?.focus(), 30);
             }}
             removable={w.type === 'attention' && !home}
@@ -957,7 +1134,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
       )}
 
       <div className="board-foot" inert={editing || undefined}>
-          {/* The version is in Help and the More sheet; here it speaks up only when there is news. */}
+          {/* The version lives in Settings; here it speaks up only when there is news. */}
           <VersionLine newsOnly />
           {!snap?.readOnly && (
             <button type="button" className="text-button board-header-settings" aria-label={t('Edit header')} onClick={() => setHeaderOpen(true)}>
@@ -974,6 +1151,8 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             {t('New board')}
           </button></>}
         </div>
+      {/* The faster way in on a phone, said once where the slower one sits. */}
+      {footPhone && !snap?.readOnly && !editing && <p className="board-foot-hint">{t('Hold a card to arrange.')}</p>}
 
       {headerOpen && <HeaderPanel onClose={() => setHeaderOpen(false)} />}
       {creating && <NewBoard onClose={() => setCreating(false)} />}
@@ -1083,6 +1262,8 @@ function Cell(props: {
   /** Items shown when fitting the window trimmed this widget. */
   limit?: number;
   posterHeight?: number;
+  /** A wall shelf showing its posters without titles. */
+  bare?: boolean;
   alignedHeight?: number;
   children: ReactNode;
   onMove: (from: number, to: number) => void;
@@ -1122,7 +1303,7 @@ function Cell(props: {
       const alignable = w.type === 'feeds' || w.type === 'upcoming';
       const style = body && getComputedStyle(body);
       const natural = alignable && content && style
-        ? content.getBoundingClientRect().height / zoom + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 24
+        ? content.getBoundingClientRect().height / zoom + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el)
         : el.getBoundingClientRect().height / zoom;
       setRows(Math.max(1, Math.ceil(Math.max(natural, props.alignedHeight ?? 0) / 4)));
     };
@@ -1130,7 +1311,8 @@ function Cell(props: {
     // Committed before the frame paints: a card that just grew would otherwise
     // lie over the one below it for a frame, until its new span arrived.
     const ro = new ResizeObserver(() => flushSync(measure));
-    ro.observe(el);
+    // The border box: a tighter wall board's smaller gap is padding, which the content box misses.
+    ro.observe(el, { box: 'border-box' });
     const content = el.querySelector('.cell-body')?.firstElementChild;
     if (content) ro.observe(content);
     return () => ro.disconnect();
@@ -1142,17 +1324,18 @@ function Cell(props: {
       className={`cell ${props.dragging ? 'is-dragging' : ''} ${resizing ? 'is-resizing' : ''} ${w.config?.view ? `is-${w.config.view}` : ''}`}
       data-span={props.span}
       data-type={w.type}
+      data-bare={props.bare ? '' : undefined}
       id={`w-${w.id}`}
       style={{ gridRowEnd: `span ${rows}`, gridColumn: pinned ? `${Math.max(1, Math.min(w.column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
     >
       <div ref={inner} className="cell-inner">
         {editing && (
-          <div className="cell-tools" role="toolbar" aria-label={`${info.name} widget`}>
-            <span className="cell-handle" data-grip="cell" title="Drag to move" aria-hidden>
+          <div className="cell-tools" role="toolbar" aria-label={t('{name} widget', { name: t(info.name) })}>
+            <span className="cell-handle" data-grip="cell" title={t('Drag to move')} aria-hidden>
               ⠿
             </span>
             <span className="cell-name">
-              {info.name}
+              {t(info.name)}
               {w.config?.title
                 ? `: ${w.config.title}`
                 : w.config?.container
@@ -1161,26 +1344,26 @@ function Cell(props: {
                     ? `: ${parseConfig(w.config.json)?.title ?? ''}`
                     : ''}
             </span>
-            <span className="cell-sizes" role="group" aria-label="Columns wide">
+            <span className="cell-sizes" role="group" aria-label={t('Columns wide')}>
               {Array.from({ length: props.chosen }, (_, k) => k + 1).map((n) => (
-                <button key={n} type="button" aria-pressed={spanOf(w, props.chosen) === n} title={`${n} of ${props.chosen} columns`} onClick={() => props.onSpan(n)}>
+                <button key={n} type="button" aria-pressed={spanOf(w, props.chosen) === n} title={t('{n} of {count} columns', { n, count: props.chosen })} onClick={() => props.onSpan(n)}>
                   {spanLabel(n, props.chosen)}
                 </button>
               ))}
             </span>
-            <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label="Move earlier">
-              <Arrow to={props.cols === 1 ? 'up' : 'left'} />
+            <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label={t('Move earlier')}>
+              <Arrow to={props.cols === 1 || w.column ? 'up' : 'left'} />
             </button>
-            <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label="Move later">
-              <Arrow to={props.cols === 1 ? 'down' : 'right'} />
+            <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label={t('Move later')}>
+              <Arrow to={props.cols === 1 || w.column ? 'down' : 'right'} />
             </button>
             {props.onConfigure && (
-              <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={`Edit ${info.name}`} title="Edit: name, width, items, look">
-                Edit
+              <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={t('Edit {name}', { name: t(info.name) })} title={t('Edit: name, width, items, look')}>
+                {t('Edit')}
               </button>
             )}
             {(info.removable || props.removable) && (
-              <button type="button" className="cell-btn cell-remove" onClick={props.onRemove} aria-label={`Remove ${info.name}`}>
+              <button type="button" className="cell-btn cell-remove" onClick={props.onRemove} aria-label={t('Remove {name}', { name: t(info.name) })}>
                 ×
               </button>
             )}
@@ -1190,7 +1373,7 @@ function Cell(props: {
           <span
             className="cell-resize"
             role="presentation"
-            title="Drag to resize"
+            title={t('Drag to resize')}
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -1267,6 +1450,7 @@ function settingsOf(w: Widget, fitLimit?: number, phone = false) {
     title: w.config?.title,
     // Compact: the top three, whatever the widget's own count.
     limit: w.config?.view === 'compact' ? Math.min(3, own ?? 3) : own,
+    fitted: fitLimit !== undefined,
     style: w.config?.style,
     view: w.config?.view,
     number: w.config?.number,
@@ -1660,7 +1844,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState('empty');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const choices = [{ id: 'empty', name: 'Empty', about: 'Nothing yet. Add the widgets you want.', board: EMPTY_BOARD }, ...STARTERS];
+  const choices = [{ id: 'empty', name: t('Empty'), about: t('Nothing yet. Add the widgets you want.'), board: EMPTY_BOARD }, ...STARTERS.map((st) => ({ ...st, name: t(st.name), about: t(st.about) }))];
   const create = async () => {
     const clean = cleanBoardName(name);
     if (!clean) return setError('Give it a name.');
@@ -1679,7 +1863,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
         className="palette drawer"
         role="dialog"
         ref={modal}
-        aria-label="New board"
+        aria-label={t('New board')}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -1687,14 +1871,14 @@ function NewBoard({ onClose }: { onClose: () => void }) {
         }}
       >
         <header className="drawer-head">
-          <h2>New board</h2>
+          <h2>{t('New board')}</h2>
           <button type="button" className="text-button" onClick={onClose}>
-            Close
+            {t('Close')}
           </button>
         </header>
-        <input className="field palette-input" aria-label="Board name" placeholder="Name, like Media or Server room" maxLength={32} value={name} onChange={(e) => (setName(e.target.value), setError(''))} autoFocus />
-        <p className="drawer-sub">Start with</p>
-        <ul className="drawer-list" aria-label="Start with">
+        <input className="field palette-input" aria-label={t('Board name')} placeholder={t('Name, like Media or Server room')} maxLength={32} value={name} onChange={(e) => (setName(e.target.value), setError(''))} autoFocus />
+        <p className="drawer-sub">{t('Start with')}</p>
+        <ul className="drawer-list" aria-label={t('Start with')}>
           {choices.map((c) => (
             <li key={c.id}>
               <button type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)}>
@@ -1707,11 +1891,11 @@ function NewBoard({ onClose }: { onClose: () => void }) {
         <footer className="drawer-foot">
           {(() => {
             const gone = leftOut((choices.find((c) => c.id === pick) ?? choices[0]).board, snap);
-            return gone.length ? <span className="drawer-note">Leaves out {gone.join(', ')} until their integrations are set up.</span> : null;
+            return gone.length ? <span className="drawer-note">{t('Leaves out {names} until their integrations are set up.', { names: gone.join(', ') })}</span> : null;
           })()}
           {error && <span className="crit-text" role="alert">{error}</span>}
           <button type="submit" className="button board-save" disabled={busy}>
-            {busy ? 'Creating...' : 'Create board'}
+            <Busy on={!!(busy)} word={t('Creating...')}>{t('Create board')}</Busy>
           </button>
         </footer>
       </form>
@@ -1753,7 +1937,7 @@ function WeatherWidget() {
             <span key={h.time} className="ww-hour" title={`${weatherText(h.code)}, ${h.precipPct}% rain`}>
               <b>{deg(h.temp, unit)}°</b>
               {wet && <i style={{ height: `${Math.max(2, h.precipPct * 0.28)}px` }} data-rain={h.precipPct >= 20 || undefined} />}
-              <small>{i === 0 ? t('Now') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</small>
+              <small>{i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</small>
             </span>
           ))}
         </div>

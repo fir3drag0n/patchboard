@@ -30,6 +30,8 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
       return { ...prev, updates: e.updates, held: e.held ?? prev.held };
     case 'catalog':
       return { ...prev, catalog: e.catalog };
+    case 'feedMutes':
+      return { ...prev, feedMutes: e.mutes };
     case 'pages':
       return { ...prev, pages: e.pages };
     case 'brand':
@@ -55,7 +57,13 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let closed = false;
+    // With no answer, ask again every few seconds: a proxy's error page ends the event stream for good.
+    let again: ReturnType<typeof setTimeout> | undefined;
+    // A demo that started over under this page has none of what the page
+    // holds: boards, devices, a half-made change. It reloads to start fresh.
+    let demoStarted: number | undefined;
     const load = async () => {
+      clearTimeout(again);
       try {
         const res = await fetch('/api/snapshot');
         if (res.status === 401) {
@@ -65,13 +73,18 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         }
         if (!res.ok) throw new Error(String(res.status));
         const s = (await res.json()) as Snapshot;
+        if (s.demoStarted && demoStarted && s.demoStarted !== demoStarted) return location.reload();
+        demoStarted = s.demoStarted ?? demoStarted;
         if (!closed) {
           setParked(s.alerts);
           setSnap(s);
           setFailed(false);
         }
       } catch {
-        if (!closed) setFailed(true);
+        if (!closed) {
+          setFailed(true);
+          again = setTimeout(() => void load(), 5000);
+        }
       }
     };
 
@@ -97,13 +110,15 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     }, EINK_MS);
     es.onmessage = (m) => {
       const e = JSON.parse(m.data as string) as ServerEvent;
-      if (einkOn() && e.type !== 'household') held.push(e);
+      // A mute answers a tap here, so it shows now, not at the next minute.
+      if (einkOn() && e.type !== 'household' && e.type !== 'feedMutes') held.push(e);
       else take([...held.splice(0), e]);
     };
 
     void load();
     return () => {
       closed = true;
+      clearTimeout(again);
       clearInterval(flush);
       es.close();
     };

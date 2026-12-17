@@ -65,8 +65,8 @@ and mark chores done. Locks, garage doors and alarms stay read-only to it,
 as to everyone. From the logs it gets only the Monitor feed: warning and
 error lines, masked like every log line, at most twelve a minute from each
 container. The server refuses every other change from it, and refuses the
-reads meant for you: logs, container pages, settings, keys and the activity
-log. A route added later stays closed to it until it's allowed
+reads meant for you: logs, container pages, settings, keys, the activity
+log and the full list of Home Assistant entities. A route added later stays closed to it until it's allowed
 by name.
 
 The link is the credential, and it signs the device in even when sign-in is
@@ -100,23 +100,23 @@ container creation, which comes close to full access. Connect for me needs
 `ARCHIVE=1`; without it the button says so and you paste the key instead.
 
 **Connect for me, in detail.** Patchboard reads at most 256 KB of the one
-settings file and keeps only a 32-character hex `ApiKey` from it. The key
-is only ever sent to an address Docker reports for that container: its
+settings file and keeps only a 32-character hex `ApiKey` from it. It sends
+the key only to an address Docker reports for that container: its
 name on a network Patchboard shares with it, or its published port through
 the Docker host (the gateway, loopback, or a configured remote host). The
 request names the container, never an address, so nobody can point the
-key at a server of their own. It is tested there before anything is saved,
-and kept encrypted: never logged, never sent to a browser, and the audit
-log records who pressed the button and which container it read, not the
-key. Each try counts toward the same one-per-two-seconds limit as Test.
+key at a server of their own. Patchboard tests the key there before it
+saves anything, and keeps it encrypted. It never logs the key or sends it
+to a browser, and the audit log records who pressed the button and which
+container it read, without the key. Each try counts toward the same one-per-two-seconds limit as Test.
 
 - **Keys don't follow redirects off their host.** A request that carries a
   key, token or cookie follows a redirect only on the same host (http to
   https included), three at most; one that points elsewhere is refused, so
   a service can't hand your key on with a 302.
 - **Release notes are text and links.** Notes come from other people's
-  repositories, so images, embeds, inline styles and forms are stripped
-  before they're drawn, and their links open in a new tab with no
+  repositories, so Patchboard strips images, embeds, inline styles and
+  forms before it draws them, and opens their links in a new tab with no
   referrer.
 
 ## Protections that are always on
@@ -138,7 +138,10 @@ key. Each try counts toward the same one-per-two-seconds limit as Test.
   Trakt, Fastmail, TVmaze and TMDB for posters). For its own updates it asks
   the GitHub container registry about its image and reads its release notes
   from GitHub, at most once an hour; neither request carries anything about
-  you. A container with an update waiting has its project's release notes
+  you. Every 6 hours (`UPDATE_CHECK_HOURS`, 0 for never) it asks each
+  container's image registry which image its tag points at, a request the
+  same as Docker's own before a pull. A saved registry sign-in goes only to
+  that registry and its own sign-in service. A container with an update waiting has its project's release notes
   read from GitHub's API, once an hour at most, and only when the image's
   `org.opencontainers.image.source` label names a github.com owner/name:
   a label can't point the server at any other address.
@@ -213,7 +216,8 @@ key. Each try counts toward the same one-per-two-seconds limit as Test.
 - **Uploaded icons** get a name from their content hash, and Patchboard serves
   them with a sandboxing policy, so an uploaded SVG can't run script.
 - **Updates run only where you mounted the compose folder,** read-only, at
-  its host path; `COMPOSE_ROOT` narrows that to one folder. Patchboard
+  its host path; `COMPOSE_ROOT` narrows that to one folder, and
+  `COMPOSE_BINARY` runs the host's own Compose, mounted read-only. Patchboard
   refuses TrueNAS apps and locally built images, and runs compose with only
   `PATH`, `HOME` and `DOCKER_HOST`, so its keys never reach a stack. To update
   itself it starts a one-off helper from the image it just pulled, with the

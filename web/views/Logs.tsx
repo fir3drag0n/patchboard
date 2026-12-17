@@ -30,7 +30,7 @@ export function Logs() {
   const containers = useMemo(() => [...containerMap(snap).values()], [snap]);
   const current = name ? containers.find((c) => c.name === name) : undefined;
 
-  const { lines, status, failure } = useLogStream(name);
+  const { lines, status, failure } = useLogStream(name, undefined, undefined, current?.state === 'running');
 
   useEffect(() => {
     if (follow && paneRef.current) paneRef.current.scrollTop = paneRef.current.scrollHeight;

@@ -43,6 +43,19 @@ test('Patchboard updates itself through a one-off helper with the socket and its
   ]);
 });
 
+test('with the host\'s own Compose, the helper mounts it and runs it in place of docker compose', () => {
+  const args = helperArgs({ sock: '/var/run/docker.sock', dir: '/srv/patchboard', files: ['/srv/patchboard/compose.yml'], image: 'pb:edge', project: 'patchboard', service: 'patchboard', at: 2, compose: '/usr/libexec/docker/cli-plugins/docker-compose' });
+  assert.deepEqual(args, [
+    'run', '-d', '--rm', '--name', 'patchboard-self-update-2', '--user', '0:0',
+    '-v', '/var/run/docker.sock:/var/run/docker.sock',
+    '-v', '/srv/patchboard:/srv/patchboard:ro',
+    '-v', '/usr/libexec/docker/cli-plugins/docker-compose:/usr/local/bin/host-compose:ro',
+    '-w', '/srv/patchboard', '--entrypoint', '/usr/local/bin/host-compose', 'pb:edge',
+    '-p', 'patchboard', '-f', '/srv/patchboard/compose.yml',
+    'up', '-d', '--no-deps', '--pull', 'never', 'patchboard',
+  ]);
+});
+
 test('Patchboard reads its own image reference and spots a newer digest', () => {
   assert.deepEqual(parseRef('ghcr.io/sourpatchdad/patchboard:edge'), { registry: 'ghcr.io', repo: 'sourpatchdad/patchboard', tag: 'edge' });
   assert.deepEqual(parseRef('sourpatchdad/patchboard'), { registry: 'registry-1.docker.io', repo: 'sourpatchdad/patchboard', tag: 'latest' });

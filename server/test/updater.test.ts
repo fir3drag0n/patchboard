@@ -6,7 +6,7 @@
 // clicks at once.
 
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import type { Container, UpdateJob } from '../../shared/types.ts';
 import { withConfig } from '../config.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
-import { checkSelfImage, eligibility, latestJobFor, rememberSameImage, selfCheckStatus, startRollback, startUpdate, useDockerForTests, watchJob } from '../updater.ts';
+import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-update-'));
 const composeFile = join(dir, 'compose.yml');
@@ -105,6 +105,7 @@ const server: Server = createServer((req, res) => {
         return plan.slowUp ? setTimeout(finish, plan.slowUp) : finish();
       }
       if (args[0] === 'run') return json(200, { code: 0, out: 'f00d' });
+      if (args.at(-1) === 'version') return json(200, { code: 0, out: 'Docker Compose version v2.40.0' });
       return json(200, { code: 1, out: `unexpected: docker ${args.join(' ')}` });
     }
     json(404, {});
@@ -372,4 +373,152 @@ test("a container's updates and rollbacks stay in its history, newest first, and
     assert.equal(after[0].to, j.to);
     assert.ok(after.every((r, i) => i === 0 || r.at <= after[i - 1].at), 'newest first');
   }
+});
+
+const more = (...names: string[]) => {
+  for (const n of names) containers[n] = { Name: `/${n}`, Image: OLD, Config: { Image: REF, Labels: labels(n) }, State: { Status: 'running', Health: { Status: 'healthy' } } };
+};
+const begin = (c: Container) => startUpdate(c, async () => true, () => {});
+const batchEnds = async () => {
+  for (let i = 0; i < 400 && getBatch()?.active; i++) await new Promise((r) => setTimeout(r, 20));
+  return getBatch()!;
+};
+
+test('Update all runs each one in turn, skips what it cannot update with the reason, and carries on', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  containers.plain = { Name: '/plain', Image: OLD, Config: { Image: REF, Labels: {} }, State: { Status: 'running' } };
+  await docker(async () => {
+    const started = await startBatch([ctr('sonarr'), ctr('plain'), ctr('radarr')], begin);
+    assert.equal(started.active, true);
+    assert.deepEqual(started.items.map((i) => i.status), ['running', 'skipped', 'queued']);
+    assert.equal(started.items[1].reason, 'Not started by Docker Compose.');
+    const again = await startBatch([ctr('sonarr')], begin);
+    assert.equal(again.id, started.id, 'a second press follows the run already going');
+    const end = await batchEnds();
+    assert.deepEqual(end.items.map((i) => i.status), ['done', 'skipped', 'done']);
+    assert.ok(end.finishedAt, 'it says when it ended');
+    assert.equal(containers.radarr.Image, NEW);
+    assert.equal(containers.plain.Image, OLD);
+  });
+});
+
+test('Update all says which step the running one is on, and "current" when a pull found nothing newer', async () => {
+  resetUpdaterForTests();
+  plan.pullTo = OLD;
+  await docker(async () => {
+    const started = await startBatch([ctr('sonarr')], begin);
+    assert.equal(started.items[0].step, 'pull');
+    assert.ok(started.items[0].stepStartedAt);
+    assert.deepEqual((await batchEnds()).items.map((i) => i.status), ['current']);
+  });
+});
+
+test('stopping Update all lets the running update finish and leaves the rest untouched', async () => {
+  resetUpdaterForTests();
+  more('radarr', 'lidarr');
+  plan.slowUp = 150;
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('radarr'), ctr('lidarr')], begin);
+    const stopping = stopBatch()!;
+    assert.equal(stopping.stopping, true);
+    assert.deepEqual(stopping.items.map((i) => i.status), ['running', 'cancelled', 'cancelled']);
+    const end = await batchEnds();
+    assert.deepEqual(end.items.map((i) => i.status), ['done', 'cancelled', 'cancelled']);
+    assert.equal(containers.sonarr.Image, NEW);
+    assert.equal(containers.radarr.Image, OLD, 'never pulled');
+    assert.equal(latestJobFor('radarr'), undefined, 'a cancelled job is not its news');
+    const later = await settled(await begin(ctr('radarr')));
+    assert.equal(later.status, 'done', 'and it can be updated afterwards');
+  });
+});
+
+test('a rollback after an unhealthy update holds the line: the next update waits for it', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  plan.health = 'unhealthy';
+  useDockerForTests({ autoRollback: true });
+  try {
+    await docker(async () => {
+      const batch = await startBatch([ctr('sonarr'), ctr('radarr')], begin);
+      assert.deepEqual(batch.items.map((i) => i.status), ['running', 'queued']);
+      for (let i = 0; i < 300 && getBatch()!.items[0].status === 'running'; i++) await new Promise((r) => setTimeout(r, 10));
+      plan.health = 'healthy';
+      const end = await batchEnds();
+      assert.deepEqual(end.items.map((i) => i.status), ['failed', 'done']);
+      for (let i = 0; i < 300 && latestJobFor('sonarr')?.status === 'running'; i++) await new Promise((r) => setTimeout(r, 10));
+      const rb = latestJobFor('sonarr')!;
+      assert.deepEqual([rb.kind, rb.status], ['rollback', 'done'], rb.error ?? '');
+      assert.equal(containers.sonarr.Image, OLD, 'back on the image it ran before');
+      assert.ok(latestJobFor('radarr')!.startedAt >= rb.finishedAt!, 'the next one started after the rollback ended');
+    });
+  } finally {
+    useDockerForTests({ autoRollback: false });
+  }
+});
+
+test('an Update all run is announced once, when its last update ends', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  const told: string[][] = [];
+  watchBatchEnd((b) => told.push(b.items.map((i) => i.status)));
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('radarr')], begin);
+    assert.equal(told.length, 0, 'not while one is running');
+    await batchEnds();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+  assert.equal(told.length, 1);
+  assert.ok(told[0].every((s) => s === 'done' || s === 'current'));
+  watchBatchEnd(null);
+});
+
+
+// The host's own Compose: a script standing in for the binary, which marks each call as its own.
+test('with COMPOSE_BINARY, the update runs the host\'s Compose in place of the bundled one', { skip: process.platform === 'win32' && 'runs a script as a binary' }, async () => {
+  const own = join(dir, 'host-compose');
+  writeFileSync(
+    own,
+    `#!${process.execPath}
+import http from 'node:http';
+const req = http.request({ socketPath: ${JSON.stringify(sock)}, method: 'POST', path: '/_cli' }, (res) => {
+  let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => { const r = JSON.parse(b); if (r.out) console.log(r.out); process.exit(r.code); });
+});
+req.end(JSON.stringify(['host', ...process.argv.slice(2)]));
+`,
+  );
+  chmodSync(own, 0o755);
+  const j = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: own }, async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  assert.equal(j.status, 'done', j.error ?? '');
+  assert.deepEqual(
+    calls.filter((c) => c.at(-1) !== 'version').map((c) => [c[0], c[1], ...c.slice(c.indexOf('-f') + 2)].join(' ')),
+    ['host -p pull sonarr', 'host -p up -d --no-deps --pull never sonarr'],
+    'both steps ran the mounted binary, without the docker compose prefix',
+  );
+});
+
+test('COMPOSE_BINARY that points at nothing stops an update before it starts', async () => {
+  const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: join(dir, 'not-mounted') }, () => eligibility(ctr('sonarr')));
+  assert.equal(e.ok, false);
+  assert.match(e.reason ?? '', /COMPOSE_BINARY is .*not-mounted, and nothing is mounted there/);
+});
+
+// Docker mounts an empty folder when the host side of the mount doesn't exist.
+test('COMPOSE_BINARY with a folder mounted there stops an update before it starts', async () => {
+  const folder = join(dir, 'made-by-docker');
+  mkdirSync(folder, { recursive: true });
+  const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: folder }, () => eligibility(ctr('sonarr')));
+  assert.equal(e.ok, false);
+  assert.match(e.reason ?? '', /a folder is mounted there, so the host path in that mount doesn't exist/);
+});
+
+// A glibc build on an Alpine image: the file is there, but starting it fails with ENOENT.
+// A script whose interpreter is missing fails the same way.
+test('COMPOSE_BINARY that is there but cannot start stops an update before it starts', { skip: process.platform === 'win32' && 'runs a script as a binary' }, async () => {
+  const own = join(dir, 'glibc-compose');
+  writeFileSync(own, '#!/lib64/no-such-loader\n');
+  chmodSync(own, 0o755);
+  const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: own }, () => eligibility(ctr('sonarr')));
+  assert.equal(e.ok, false);
+  assert.match(e.reason ?? '', /can't start inside Patchboard's image/);
 });

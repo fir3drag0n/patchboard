@@ -9,7 +9,8 @@ services:
   patchboard-demo:
     image: ghcr.io/sourpatchdad/patchboard:latest-slim
     container_name: patchboard-demo
-    # Leaving every 30 minutes is how it starts over: always brings it back.
+    # The container keeps running through each reset; always brings it back
+    # after a crash or a reboot.
     restart: always
     user: node
     read_only: true
@@ -28,6 +29,6 @@ services:
       # Only your tunnel or proxy on this machine reaches it.
       - "127.0.0.1:3201:3200"
     tmpfs:
-      # Everything a visitor changes lives here, and goes at each restart.
+      # Everything a visitor changes lives here, and goes at each reset.
       - /data:size=64m,uid=1000,gid=1000,mode=0700
       - /tmp:size=16m

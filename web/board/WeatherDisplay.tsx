@@ -4,10 +4,11 @@
 // and high on the week's own scale. One 16:9 sheet: a card on a board, or
 // the whole screen when the widget is shown alone on a TV or a wall tablet.
 
+import { useLayoutEffect, useRef } from 'react';
 import type { WeatherData, WeatherHour } from '../../shared/types.ts';
 import { useAppearance } from '../lib/appearance.ts';
 import { deg, weatherText } from '../lib/format.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tc } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
 import { useNow, useSource } from '../lib/store.tsx';
 
@@ -64,6 +65,29 @@ export function WeatherDisplay() {
   const { data: w } = useSource<WeatherData>('weather');
   const { temp: unit, clock24 } = useAppearance();
   const now = useNow(60_000);
+  const chart = useRef<HTMLDivElement>(null);
+  // A temperature written above its point can reach the sunrise or sunset
+  // label over the chart, whose width depends on the language and the clock.
+  // One that meets a label is written below its point instead: it stays at
+  // its hour and its temperature.
+  useLayoutEffect(() => {
+    const el = chart.current;
+    if (!el) return;
+    const place = () => {
+      const marks = [...el.querySelectorAll<HTMLElement>('.wd-mark')].map((m) => m.getBoundingClientRect());
+      for (const p of el.querySelectorAll<HTMLElement>('.wd-pt')) {
+        delete p.dataset.below;
+        if (!marks.length) continue;
+        const r = p.getBoundingClientRect();
+        if (marks.some((m) => r.left < m.right + 2 && r.right > m.left - 2 && r.top < m.bottom + 2 && r.bottom > m.top - 2)) p.dataset.below = '';
+      }
+    };
+    place();
+    void document.fonts?.ready.then(place);
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
+  });
   if (!w) return null;
   const imperial = unit !== 'c';
   const speed = (kmh?: number) => (kmh == null ? '' : imperial ? `${Math.round(kmh * 0.621)} mph` : `${Math.round(kmh)} km/h`);
@@ -180,7 +204,7 @@ export function WeatherDisplay() {
         <section className="wd-day" aria-label={t('Next 24 hours')}>
           <h2 className="wd-h">{t('Next 24 hours')}</h2>
           {hours.length > 1 ? (
-            <div className="wd-chart">
+            <div className="wd-chart" ref={chart}>
               <svg viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true">
                 {nights.map(([a, b]) => (
                   <rect key={a} className="wd-night" x={x(Math.max(0, a - 0.5))} width={x(Math.min(n, b + 0.5)) - x(Math.max(0, a - 0.5))} y="0" height="100" />
@@ -209,7 +233,7 @@ export function WeatherDisplay() {
                 {hours.map((h, i) =>
                   i % 3 === 0 ? (
                     <span key={h.time} style={{ left: `${(i / n) * 100}%` }}>
-                      {i === 0 ? t('Now') : hourOf(h.time)}
+                      {i === 0 ? tc('Now', 'first hour of a forecast') : hourOf(h.time)}
                     </span>
                   ) : null,
                 )}

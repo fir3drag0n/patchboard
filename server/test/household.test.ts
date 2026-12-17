@@ -38,7 +38,7 @@ test('a household device reads boards, cameras and pictures, switches pinned lig
   for (const path of ['/api/logs/sonarr', '/api/setup', '/api/secrets', '/api/audit', '/api/household', '/api/containers/sonarr', '/api/auth/settings', '/api/catalog/yaml']) {
     assert.equal((await as(path)).status, 403, path);
   }
-  for (const [path, method] of [['/api/containers/sonarr/action', 'POST'], ['/api/containers/sonarr/update', 'POST'], ['/api/boards/home', 'PUT'], ['/api/feeds/read', 'POST'], ['/api/household', 'POST'], ['/api/login', 'POST'], ['/api/ha/light.kitchen/turn_on', 'POST']] as const) {
+  for (const [path, method] of [['/api/containers/sonarr/action', 'POST'], ['/api/containers/sonarr/update', 'POST'], ['/api/boards/home', 'PUT'], ['/api/feeds/read', 'POST'], ['/api/monitor/mutes', 'POST'], ['/api/household', 'POST'], ['/api/login', 'POST'], ['/api/ha/light.kitchen/turn_on', 'POST']] as const) {
     assert.equal((await as(path, method)).status, 403, `${method} ${path}`);
   }
 });
@@ -139,6 +139,14 @@ test('a household device may keep a list, set a thermostat, move a shade and mar
   assert.equal(allows('POST', '/api/ha/lock.front/unlock'), false);
   assert.equal(allows('PUT', '/api/ha/todo/todo.shopping_list'), false);
   assert.equal(allows('POST', '/api/chores/home/chores/extra'), false);
+});
+
+test('a household device never lists Home Assistant entities that are not pinned', () => {
+  const allows = h.householdAllows;
+  // Every entity in the house, locks, alarms and who is home included: only a widget's settings need it.
+  assert.equal(allows('GET', '/api/ha/entities'), false);
+  // The pinned sensors' history stays: the server filters it to what a board shows.
+  assert.equal(allows('GET', '/api/ha/history'), true);
 });
 
 test('a household device sees the car and its drawings but never commands it', () => {

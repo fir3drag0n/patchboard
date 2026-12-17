@@ -8,37 +8,43 @@ A self-hosted homelab dashboard and start page that tells you what's broken.
 It reads the Docker socket, finds your apps, and puts a stopped container, a full pool or a stuck
 download at the top, one click from the fix.
 
+The site is [patchboard.run](https://patchboard.run). A demo with fake data
+runs at [demo.patchboard.run](https://demo.patchboard.run).
+
 ![Patchboard's Home on one 1920 by 1080 screen: what needs you, the server, a rack of apps, Right now, the week's releases, reading and what changed](docs/screenshots/home.webp)
 
-## Why Patchboard
+## What it does
 
 - **Problems first.** Home opens on what needs you: a crashed container, a
   pool filling up, a stalled download, an app that stopped answering. When
-  nothing does, it says so in two words and gets out of the way.
-- **The fix is one click away.** Every problem links to its container:
+  nothing does, it says so in two words.
+- **The fix is one click away.** A container problem links to its container:
   live logs, your runbook's section for it, restart, and an update that shows
   the release notes first, marks security fixes and breaking changes, and
   rolls back on its own if the new image doesn't come back healthy.
 - **It sets itself up.** It finds your apps in Docker, fills in their
   addresses, and connects Sonarr, Radarr, Prowlarr, Lidarr and Readarr with
-  one press, reading the key from the app's own settings without it ever
-  reaching a browser.
-- **It tells you when you're not looking.** Problems that last two minutes
+  one press. It reads each key from the app's own settings, and the key
+  never reaches a browser.
+- **It alerts your phone.** Problems that last two minutes
   reach your phone through ntfy, Gotify, Pushover, Discord, email or a
   webhook, and again when they clear. A weekly summary says what updated,
   what broke and came back, and where storage is heading.
-- **No YAML needed, YAML welcome.** Everything is set up in the app, with a
-  live gallery of every widget at the size it will be. `services.yaml`,
+- **You set it up in the app.** There is no YAML to write, and a
+  live gallery shows every widget at the size it will be. `services.yaml`,
   Docker labels and environment variables keep working, and Homepage's
   config imports in one step.
-- **Built to be trusted with the Docker socket.** Keys are encrypted at
+- **Careful with the Docker socket.** Keys are encrypted at
   rest, every change is in an audit log, there's a read-only mode and a
-  socket-proxy profile, and [SECURITY.md](SECURITY.md) says exactly what it
-  can touch. In English and six other languages, keyboard and screen-reader tested.
+  socket-proxy profile, and [SECURITY.md](SECURITY.md) lists what it
+  can touch.
+- **Seven languages.** English, German, Spanish, French, Italian, Dutch
+  and Brazilian Portuguese. Tested with a keyboard and a screen reader.
 
 ## Try the demo
 
-Fake data, nothing saved:
+Open [demo.patchboard.run](https://demo.patchboard.run), or run it
+yourself. Fake data, nothing saved:
 
 ```sh
 docker run --rm -p 3200:3200 -e DEMO=1 ghcr.io/sourpatchdad/patchboard:latest
@@ -110,8 +116,8 @@ Good to know:
 | **Apps without config files:** drag, rename, hide; a tile can show a live number. | **Your machines:** hosts, pools, drives, UPS, Proxmox and the network. |
 
 - **Alerts that reach you:** ntfy, Gotify, Pushover, Discord, email or a
-  webhook when a problem lasts two minutes, again when it clears, and a
-  weekly summary.
+  webhook when a problem lasts two minutes, again when it clears, when an
+  Update all run ends, and a weekly summary.
 - **Your language:** English plus German, Spanish, French, Italian, Dutch
   and Brazilian Portuguese, with 28 regions' dates and numbers.
 - **Safe with the Docker socket:** keys encrypted on the server, a
@@ -131,7 +137,7 @@ Good to know:
 | **Downloads** | Every torrent and NZB in every client: pause, resume, remove, add. |
 | **Library** | Sonarr and Radarr: monitor, search, the queue and history; Bazarr and Prowlarr too. |
 | **Ad blocking** | Pi-hole or AdGuard Home: the query log, allow or block, pause. |
-| **Requests** | Overseerr or Jellyseerr: approve, decline, request something new. |
+| **Requests** | Seerr (or Overseerr, Jellyseerr): approve, decline, request something new. |
 | **Weather** | The next 24 hours, the week, sunrise and sunset, US weather alerts. |
 | **Logs** | Live container logs, with a hand-off to Dozzle. |
 

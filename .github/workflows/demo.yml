@@ -1,0 +1,39 @@
+name: Demo
+
+# The hosted demo at demo.patchboard.run is pulled by hand after a release.
+# Once a day this asks it which version it runs and fails if that is behind
+# the latest release a day after the release went out, so a missed pull
+# shows up here and not to a visitor.
+
+on:
+  schedule:
+    - cron: '0 15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  current:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare the demo with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          published=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .published_at)
+          running=$(curl -fsS --max-time 20 https://demo.patchboard.run/api/self/releases | jq -r .version)
+          echo "Latest release ${latest}, published ${published}. The demo runs ${running}."
+          if [ "v${running}" = "${latest}" ]; then
+            echo "The demo is current."
+            exit 0
+          fi
+          age=$(( $(date +%s) - $(date -d "${published}" +%s) ))
+          if [ "${age}" -lt 86400 ]; then
+            echo "::notice::The demo runs ${running}. ${latest} came out less than a day ago, so there is still time to pull it."
+            exit 0
+          fi
+          echo "::error::The demo runs ${running}, behind ${latest}. Pull the new image on the server."
+          exit 1

@@ -22,6 +22,7 @@ jobs:
       - run: npm test
       - run: npm run docs:check
       - run: npm run i18n:check
+      - run: npm run site:check
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium firefox
       - run: node scripts/check-home.mjs
@@ -50,6 +51,38 @@ jobs:
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium
       - run: node scripts/check-fit.mjs --size=${{ matrix.size }} --look=${{ matrix.look }}
+
+  # Wall boards on a household tablet, landscape and upright, in three
+  # languages: words that collide or leave their card. Then every page a
+  # household device can show, on the Fire tablet's screen by touch and mouse:
+  # pages that scroll, slide sideways or run under the page dots.
+  wall:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: node scripts/check-wall.mjs
+      - run: node scripts/check-household.mjs
+
+  # Pages that keep relaying out on their own, with scrollbars showing.
+  steady:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: node scripts/check-steady.mjs
 
   # Code that changes without a CHANGELOG entry fails: the docs move with it.
   changelog:

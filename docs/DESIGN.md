@@ -67,10 +67,12 @@ one click.
   footer height, and report any remaining overflow. Fit is a temporary view
   adjustment and never rewrites the saved board. If shorter lists aren't
   enough, artwork can shrink with its proportions intact; every poster stays
-  in the horizontal row. Right now folds first and can fold all the way,
-  each service to its heading and one line of titles, so the other lists
-  keep their rows. When nothing makes it fit, Fit gives every list its full
-  length back: a page that scrolls anyway shouldn't also be cut short.
+  in the horizontal row. Right now gives up its download rows first: each
+  client's heading already has the count and the speed. Its stream rows
+  keep their progress bars while another list has rows to spare, then fold
+  to a heading and one line of titles. When nothing makes it fit, Fit gives
+  every list its full length back: a page that scrolls anyway shouldn't
+  also be cut short.
 - **Wall boards own the screen.** On a wall board the navigation and the
   board's foot wait out of sight until a mouse move, a tap or a key (a
   household device drops them entirely). A fitted wall board ends at the
@@ -125,11 +127,12 @@ one click.
 - **Arriving at a section.** A link to part of a page scrolls there and
   marks the section's heading and rule in the accent, with no glow or
   fade, until you scroll, click or type.
-- **One typeface for people, monospace for machines.** Mono is for what a
-  machine named: a container, an image, a host, a path, a log line, a key to
-  press. Everything a person reads (times, counts, labels, episodes,
-  figures) is in the text face, with tabular figures so columns of numbers
-  still line up. Figures are medium weight; their units are smaller and
+- **One typeface.** Monospace is only for what gets copied or typed
+  exactly: a log line, code, an image or a path, an address or key in a
+  field, a key to press. Names (a container, a stack, a disk, a host) and
+  everything else a person reads (times, counts, labels, episodes, figures)
+  are in the text face, with tabular figures so columns of numbers still
+  line up. Figures are medium weight; their units are smaller and
   quieter. The wall Monitor page is the one exception: a terminal on
   purpose, all mono.
 - **A wall card grows into its room.** A card that shows one thing and was
@@ -213,7 +216,7 @@ shrink with their line down to that floor. The inline script in
 `web/index.html` paints the saved theme before the page loads; keep it in
 step with `appearance.ts`.
 
-E-ink is a design of its own, not a filter over the others. It is a printed
+E-ink has its own design, drawn from scratch. It looks like a printed
 page: serif headings and figures with small labels in the text face,
 hairline rules where the other looks have cards, and fine line drawings
 (line weather icons, a thin chart line over a light fill, outlined meters
@@ -225,11 +228,11 @@ A new widget or page is designed for e-ink as well as for the screen.
 Patchboard's one status mark is a light in a patch-panel socket, the same
 socket the patch-bay launcher plugs apps into. A quiet glow means live,
 amber means stale, red means down and glows, and a dark socket means idle.
-A light shows only when it has something to say. A board widget wears one
-before its name while its integration is stale or down, or, for a widget
+A light shows only while something is stale, down or disconnected. A board
+widget shows one before its name while its integration is stale or down, or, for a widget
 built from several, while Patchboard itself has lost its connection, so a
 dropped connection marks the whole board at once. A healthy widget, a
-playing stream and an ordinary change wear none. Changes, Logs, a
+playing stream and an ordinary change show none. Changes, Logs, a
 container's state line and every alert (Needs attention, weather, TrueNAS)
 use the same light at list size, in place of a colored stripe. An
 app's light follows the alerts that name it, so Home, Apps and Needs
@@ -261,8 +264,8 @@ mode, which a page can't detect, so Patchboard asks instead of guessing.
 Dark reads on any home screen; a phone in dark mode can darken a light icon
 until its P disappears. The Apple touch icon and install manifest follow that choice before the bundle
 loads. Installed home-screen icons may keep their original artwork; badge
-counts report trouble where supported. The mark lives in
-`scripts/make-icons.mjs`; `npm run icons` redraws every size from it.
+counts report trouble where supported. The icon files are
+exported by hand from the vector drawing; `docs/brand/README.md` lists them.
 
 An uploaded icon replaces the P on every device. The browser that uploads it
 draws each size, in color and in black and white, so the server needs no

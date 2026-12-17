@@ -135,6 +135,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 400 15.5px/1.5 var(--f-body);
+  /* Every figure the same width, so a number that changes never nudges its neighbors. */
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -282,16 +284,24 @@ kbd {
   color: var(--ink-2);
 }
 
-/* Monospace is for what a machine named: a container, an image, a host, a
-   path, a log line, a key to press. What a person reads (a time, a count, a
-   label, an episode, a figure) stays in the text face, with tabular figures
-   so columns of numbers still line up. */
+/* One typeface. Monospace is only for what gets copied or typed exactly: a
+   log line, code, an image or a path, an address or key in a field, a key to
+   press. A name (a container, a stack, a disk, a host) reads in the text
+   face like any other name, with tabular figures so columns still line up. */
 .ident,
-.mono {
+.mono,
+.ep {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(input, textarea).mono,
+.mono.wrap,
+.mono.mount-src,
+.ledger-aside.mono {
   font-family: var(--f-mono);
   /* Labels shrink with their line, never below 11px. */
   font-size: max(11px, 0.88em);
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 
@@ -1238,8 +1248,9 @@ a.jack:focus-visible {
 
 .meter {
   display: block;
-  height: 6px;
-  border-radius: 3px;
+  /* One track for every bar in the app: 4px, rounded. */
+  height: 4px;
+  border-radius: 2px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-soft);
   overflow: hidden;
@@ -1991,7 +2002,7 @@ input[type='checkbox'] {
 }
 
 .ctr-name {
-  font: 400 13.5px/1.5 var(--f-mono);
+  font: 500 14.5px/1.5 var(--f-body);
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2024,7 +2035,7 @@ input[type='checkbox'] {
 }
 
 .logs-title h2 {
-  font: 400 22px/1.1 var(--f-mono);
+  font: 600 22px/1.1 var(--f-display);
   letter-spacing: -0.02em;
   color: var(--head);
 }
@@ -2194,14 +2205,33 @@ input[type='checkbox'] {
     white-space: nowrap;
   }
 
-  /* Six across: smaller words and a narrower pill, so each still reads whole. */
-  .nav[data-tabs='6'] > .nav-link {
-    font-size: 10.5px;
-    letter-spacing: -0.01em;
+  /* Six across: icons alone, a little larger, so no word has to shrink or
+     clip. Each tab keeps its name for a screen reader. */
+  .nav[data-tabs='6'] > .nav-link > span:not(.nav-badge, .nav-dot) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .nav[data-tabs='6'] .nav-link .nav-icon {
-    padding: 4px 13px;
+    width: 24px;
+    height: 24px;
+    padding: 6px 13px;
+  }
+
+  /* With no word under it, a count or a dot sits on the icon's shoulder. */
+  .nav[data-tabs='6'] .nav-badge {
+    top: 11px;
+    right: auto;
+    left: calc(50% + 9px);
+  }
+
+  .nav[data-tabs='6'] .nav-more .nav-dot {
+    top: 15px;
+    right: auto;
+    left: calc(50% + 12px);
   }
 
   .nav-link .nav-icon {
@@ -2671,7 +2701,7 @@ ul.plain {
 
 .split {
   display: flex;
-  height: 8px;
+  height: 4px;
   gap: 2px;
   margin: 12px 0 4px;
 }
@@ -2679,7 +2709,7 @@ ul.plain {
 .split > span {
   display: block;
   min-width: 2px;
-  border-radius: 1px;
+  border-radius: 2px;
 }
 
 .split-ink {
@@ -3099,7 +3129,7 @@ details[open] > summary::before,
 }
 
 .srow-name {
-  font: 400 14px/1.4 var(--f-mono);
+  font: 500 14.5px/1.4 var(--f-body);
   color: var(--head);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3564,6 +3594,59 @@ details[open] > summary::before,
 
 .settings-grid > .span-all {
   grid-column: 1 / -1;
+}
+
+/* A very wide screen: settings stay a readable block at the left edge, not
+   six thin columns with a void under them. */
+.settings-grid {
+  max-width: 1360px;
+}
+
+/* Connections is a long list of short rows: it keeps every column it can get. */
+.settings-grid:has(> .settings-parts) {
+  max-width: none;
+}
+
+/* Alerts: on a wide screen the channels take two of the page's columns and
+   the weekly summary the third, on the same columns as the limits below. */
+.alerts-top {
+  display: contents;
+}
+
+@media (min-width: 1100px) {
+  .settings-grid > .alerts-top > .section:first-child {
+    grid-column: span 2;
+  }
+
+  .settings-grid > .alerts-top > .section:last-child {
+    grid-column: auto;
+  }
+}
+
+/* One group of channels has no second column to share with. */
+#notifications .int-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Activity: the time stays within reach of what happened. */
+.settings .audit {
+  max-width: 960px;
+}
+
+/* Look: the smaller sections in three columns, each one group. */
+.look-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 0 56px;
+  align-items: start;
+}
+
+.look-col {
+  min-width: 0;
+}
+
+.look-col > .section {
+  margin-bottom: 28px;
 }
 
 .settings .page-lede {
@@ -4974,7 +5057,7 @@ details[open] > summary::before,
 }
 
 .cell-inner {
-  padding-bottom: 24px;
+  padding-bottom: var(--row-gap, 24px);
 }
 
 /* A widget with nothing to say takes no room. */
@@ -6120,21 +6203,38 @@ body.is-sorting * {
   -webkit-touch-callout: none;
 }
 
-/* Touch: where holding a finger still opens Arrange, the hold is not also
-   the start of a text selection or the browser's own menu. A phone's
-   installed app would otherwise highlight the word under the finger. Fields
-   keep their text selectable. */
+/* Touch: a held finger arranges things, the way it does in a phone's own
+   apps, so it never starts a text selection. Ruling out only the things that
+   can be held was not enough: a phone picks the nearest word that can still
+   be selected. What is worth copying stays selectable: fields, logs, code,
+   release notes and error text. A mouse selects anything, as before. */
 @media (pointer: coarse) {
-  [data-holds] :is(.cell, .section-head, .stack-head, .tile),
-  .tab-row {
+  html {
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  [data-holds] :is(.cell, .section-head, .stack-head, .tile),
+  .tab-row {
     -webkit-touch-callout: none;
   }
 
-  [data-holds] :is(input, textarea, [contenteditable]) {
+  :is(input, textarea, [contenteditable], pre, code, .mono, .logs-out, .log-tail, .dlp-raw, .whats-new-release, .releases, .section-error, .dns-error, .printer-error) {
     -webkit-user-select: text;
     user-select: text;
+  }
+
+  /* Inside something that can be held, the hold wins. */
+  [data-holds] :is(.cell, .section-head, .stack-head, .tile) :is(pre, code, .mono) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Installed: no link preview or image menu under a held finger either. */
+@media (pointer: coarse) and (display-mode: standalone) {
+  html {
+    -webkit-touch-callout: none;
   }
 }
 
@@ -8300,6 +8400,68 @@ a.date:hover {
     padding-bottom: 8px;
   }
 
+  /* The machines head the first column. A tab keeps its full height on touch,
+     where it is tapped, and is a little shorter for a mouse. */
+  .server .detail-grid .server-hosts-bar {
+    display: flex;
+    width: 100%;
+    margin: 0 0 8px;
+    break-inside: avoid;
+  }
+
+  /* Every machine on one row, which scrolls sideways when there are many. */
+  .server-hosts-bar .server-hosts {
+    flex-wrap: nowrap;
+  }
+
+  .server-hosts-bar .server-hosts button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  @media (pointer: fine) {
+    .server-hosts-bar .server-hosts button {
+      min-height: 30px;
+    }
+  }
+
+  /* On a wall device the machines sit in the strip along the foot of the
+     screen, left of the page dots and clear of them, where its other
+     navigation is, and the columns keep the screen's height. The page ends
+     above the strip. */
+  html[data-household].wall-swipe .server .detail-grid .server-hosts-bar {
+    position: fixed;
+    left: 32px;
+    bottom: 0;
+    z-index: 61;
+    width: auto;
+    max-width: calc(50% - 32px - 124px);
+    margin: 0;
+    padding-bottom: 2px;
+    background: var(--bg);
+  }
+
+  html[data-household].wall-swipe .shell > main:has(.server .server-hosts-bar)::after {
+    height: 46px;
+  }
+
+  @media (pointer: fine) {
+    html[data-household].wall-swipe .shell > main:has(.server .server-hosts-bar)::after {
+      height: 32px;
+    }
+  }
+
+  html.wall-swipe .server.page {
+    padding-bottom: 0;
+  }
+
+  /* A wall device turning through its pages has no top bar on a wall board,
+     and none here either: its pages are its navigation, and the bar's height
+     goes to the columns. */
+  html[data-household].wall-swipe:has(.server.page) .topbar {
+    display: none;
+  }
+
   /* The nav already says Server; the title row gives its height to the columns. */
   .server .detail-head {
     display: none;
@@ -8518,9 +8680,10 @@ a.date:hover {
     white-space: nowrap;
   }
 
-  /* On touch the ellipsis would clip the link's own tap area, so the row is the target. */
+  /* On touch the ellipsis would clip the link's own tap area, so the row is the
+     target. A household device's rows hold no link, so they stay text height. */
   @media (pointer: coarse) {
-    .server .busiest li {
+    .server .busiest li:has(> a) {
       position: relative;
       align-items: center;
       min-height: 44px;
@@ -8738,6 +8901,13 @@ a.date:hover {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 8px;
+}
+
+/* Four tiles go four across, two by two or one above another, never three
+   and one left alone on a row: a quarter of the card when a tile still gets
+   its 132px, else half, else all of it (each huge multiplier picks one side). */
+.ha-grid:has(> li:nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fill, minmax(max(calc(25% - 6px), min(max(calc(50% - 4px), min(100%, calc((132px - (50% - 4px)) * 9999))), calc((132px - (25% - 6px)) * 9999))), 1fr));
 }
 
 .ha-act {
@@ -9453,7 +9623,7 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 }
 
 :is(.bp-part-x, .bp-part-step, .bp-part-more, .bp-part .bp-part-act):focus-visible {
-  outline: 1.5px solid var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -10208,7 +10378,7 @@ html[data-eink] .car-callout.is-soft .car-num {
 }
 
 .nas-name span {
-  font: 400 12px var(--f-mono);
+  font: 400 12.5px var(--f-body);
   color: var(--ink-3);
 }
 
@@ -11255,9 +11425,10 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 }
 
-/* A phone reads like a feed reader: the lead story, then each topic as a list
-   of rows, the headline on the left and its picture on the right, every story
-   whole and one thumb-flick apart. No shelf to swipe sideways. */
+/* A phone reads like a feed reader: a list of rows, the headline on the left
+   and a small picture on the right, as many stories to a screen as fit. The
+   lead is the first row, a little stronger, not a picture that fills the
+   screen. No summaries, and no shelf to swipe sideways. */
 @media (max-width: 760px) {
   .edition {
     gap: 22px;
@@ -11268,15 +11439,51 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 
   .edition-lead {
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px 14px;
+    align-items: start;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .edition-lead:has(.edition-lead-img) {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+
+  /* With no category heading under it, the lead is the first row of the
+     list: the same space below it as between any two rows. */
+  .edition-lead:has(+ .edition-section > .feed-cards:first-child) {
+    margin-bottom: -22px;
+    padding-bottom: 11px;
+  }
+
+  .edition-lead-img {
+    grid-column: 2;
+    grid-row: 1;
+    width: 64px;
+    height: 64px;
+    margin-top: 2px;
+    aspect-ratio: auto;
+    border-radius: var(--radius);
   }
 
   .edition-lead-text {
-    gap: 6px;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+    align-content: start;
   }
 
-  .edition-lead .feed-card-text {
-    -webkit-line-clamp: 2;
+  .edition-lead-title {
+    font: 600 17px/1.26 var(--f-display);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .edition :is(.feed-card-text, .feed-card-time) {
+    display: none;
   }
 
   .edition-section {
@@ -11313,14 +11520,14 @@ html[data-eink] .car-callout.is-soft .car-num {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px 14px;
     height: auto;
-    padding: 13px 0;
+    padding: 11px 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
   }
 
   .edition .feed-card:has(.feed-card-img) {
-    grid-template-columns: minmax(0, 1fr) 76px;
+    grid-template-columns: minmax(0, 1fr) 64px;
   }
 
   .edition .feed-card:active {
@@ -11334,10 +11541,10 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   .edition .feed-card-img {
     grid-column: 2;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
     align-self: start;
-    width: 76px;
-    height: 76px;
+    width: 64px;
+    height: 64px;
     margin: 2px 0 0;
     aspect-ratio: auto;
     border-radius: var(--radius);
@@ -11372,12 +11579,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-
-  .edition .feed-card-text {
-    font-size: 13.5px;
-    line-height: 1.4;
-    color: var(--ink-3);
   }
 
   /* Filter and Mark all read are words on one quiet line, not two boxes. */
@@ -12170,7 +12371,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   display: block;
 }
 
-.integration.has-why .integration-adds {
+.integration:is(.has-why, .has-extra) .integration-adds {
   display: grid;
   -webkit-line-clamp: unset;
 }
@@ -12550,6 +12751,23 @@ html[data-eink] .route-error-text {
   .setup-result.is-bad {
     animation: none;
   }
+}
+
+.registry-line {
+  display: block;
+}
+
+.registry-line details {
+  margin-top: 4px;
+}
+
+.registry-line ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.registry-line li + li {
+  margin-top: 2px;
 }
 
 .app-version {
@@ -13252,6 +13470,15 @@ html[data-eink] .route-error-text {
   color: var(--accent);
 }
 
+/* In Settings the version is the way into What's new, so it reads as a link. */
+.app-version .version-line {
+  flex: 0 1 auto;
+  margin-right: 0;
+  text-align: start;
+  font-size: inherit;
+  color: var(--accent);
+}
+
 /* A phone: the board's four actions on one quiet line, centered under the last card.
    (Holding a card opens Arrange too.) News about a version, when there is some, gets
    the line above. */
@@ -13271,6 +13498,66 @@ html[data-eink] .route-error-text {
 
 .whats-new {
   max-height: min(calc(80vh / var(--zoom)), 720px);
+}
+
+.pb-mark {
+  flex: none;
+  width: auto;
+  height: 1em;
+}
+
+.pb-mark-stem { fill: var(--accent); }
+.pb-mark-bowl { fill: var(--head); }
+
+/* The mark stands beside the title and the version line under it; Close keeps
+   the title's baseline. */
+.whats-new-head {
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.whats-new-head .pb-mark {
+  height: 38px;
+  margin-top: 2px;
+}
+
+.whats-new-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.whats-new-head .settings-note {
+  margin: 6px 0 0;
+}
+
+/* Older releases: a version and its date per line, the notes one tap away. */
+.whats-new-earlier {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.whats-new-earlier h3 {
+  margin: 0 0 4px;
+  font: 500 13px/1.3 var(--f-body);
+  color: var(--ink-3);
+}
+
+.whats-new-earlier summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 15px/1.3 var(--f-body);
+  color: var(--ink);
+}
+
+.whats-new-earlier details + details {
+  border-top: 1px solid var(--line-soft);
+}
+
+.whats-new-earlier .prose {
+  padding: 0 0 14px 18px;
+  font-size: 14.5px;
 }
 
 .whats-new-body {
@@ -13332,11 +13619,12 @@ html[data-eink] .route-error-text {
 }
 
 .cell-tools button { scroll-margin-block: 100px 220px; }
-/* Touch: the arrange controls are real 44px targets, and Remove keeps its distance from Settings. */
+/* Touch: the arrange controls are real 44px targets, and Remove keeps its distance from Settings.
+   The compact density zooms the page to 90%, so the size divides that back out. */
 @media (pointer: coarse) {
   .cell-tools { gap: 8px; }
   .cell-sizes { gap: 4px; }
-  .cell-sizes button, .cell-btn { min-width: 44px; min-height: 44px; font-size: 14px; }
+  .cell-sizes button, .cell-btn { min-width: max(44px, calc(44px / var(--zoom))); min-height: max(44px, calc(44px / var(--zoom))); font-size: 14px; }
   .cell-remove { margin-left: 8px; }
 }
 /* On paper the arrange bar is an outlined strip over its card. */
@@ -13358,6 +13646,15 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 
 /* Fit may make artwork smaller, while retaining the complete horizontal row. */
 .cell[data-type='recent'] .posters .poster { width: min(100%, calc(var(--fit-poster-height, 9999px) * 2 / 3)); max-height: var(--fit-poster-height, none); margin-inline: auto; }
+/* A wall shelf whose posters are as small as they go and still too tall: the titles
+   step aside for screen readers only, and the posters, titled in their art, stay. */
+.cell[data-type='recent'][data-bare] :is(.poster-title, .poster-sub) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Without its titles the shelf gives back the room they had: the space under each
+   poster and most of the space around the row. */
+.cell[data-type='recent'][data-bare] .posters { padding-block: 6px 0; }
+.cell[data-type='recent'][data-bare] .posters .poster { margin-bottom: 0; }
+/* A wall camera card with no room for today's list under pictures worth seeing. */
+[data-tight] > .cam-grid ~ * { display: none; }
 
 .cell[data-type='recent'] .poster-type { padding: clamp(6px, calc(var(--fit-poster-height, 280px) / 20), 14px); }
 .cell[data-type='recent'] .poster-type span { overflow-wrap: anywhere; font-size: clamp(11px, calc(var(--fit-poster-height, 285px) / 15), 19px); }
@@ -13474,6 +13771,12 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 .stack-rows li.has-act > .srow {
   flex: 1 1 260px;
   min-width: 0;
+  /* The line under the row runs under its action too. */
+  border-bottom: 0;
+}
+
+.stack-rows li.has-act {
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .srow-act {
@@ -13569,7 +13872,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font: 400 13px/1.4 var(--f-mono);
+  font: 400 14px/1.4 var(--f-body);
   color: var(--ink);
 }
 
@@ -14473,10 +14776,12 @@ a.req-come:hover .req-title {
   background: var(--ok);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  animation: check-draw 0.32s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s both;
+  animation: check-wipe 0.32s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s both;
 }
 
-@keyframes check-draw {
+/* Its own name: a second check-draw here once replaced the stroke one above,
+   and the drawn check in Settings never appeared. */
+@keyframes check-wipe {
   from {
     clip-path: inset(0 100% 0 0);
   }
@@ -15212,6 +15517,9 @@ a.req-title:hover {
   box-shadow: var(--float-shadow);
   font-size: 13px;
   line-height: 1.35;
+  /* Home.tsx caps its height at the room under the link. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Tablet widths: the status card spans the page and the link may sit
@@ -15554,6 +15862,14 @@ a.jack:active .jack-socket,
 .nav-link,
 a.jack .jack-socket {
   transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+
+/* A finger has no hover: a row or tile that opens something shows the
+   press itself, in the same raised tone a pointer gets on hover. */
+@media (hover: none) and (pointer: coarse) {
+  :is(a.srow, a.more-link, a.feed-card, .agenda-compact .rel > a, a.lib-row, a.dlp-row, a.media-lib-row, a.ws-row, a.ledger-row):active {
+    background: var(--raised);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -16066,6 +16382,131 @@ a.jack .jack-socket {
   overflow: hidden;
 }
 
+/* The feed's label, and on the right what is muted or the way to mute. */
+.mon-feed-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mon-mute {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.mon-mute:hover {
+  color: var(--ink);
+}
+
+/* Touch: a finger needs more than the label's height. */
+@media (pointer: coarse) {
+  .mon-mute {
+    position: relative;
+  }
+
+  .mon-mute::after {
+    content: '';
+    position: absolute;
+    inset: -10px -8px;
+  }
+}
+
+/* The mute sheet reads as the app does, not as the terminal behind it. */
+.feed-mutes {
+  font: 400 15px/1.45 var(--f-body);
+  font-variant-numeric: normal;
+}
+
+.feed-mutes {
+  max-height: min(calc(80vh / var(--zoom)), 720px);
+}
+
+.feed-mutes-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 4px -4px 0;
+  padding: 0 4px;
+}
+
+.feed-mutes section + section {
+  margin-top: 20px;
+}
+
+.feed-mutes h3 {
+  margin: 0 0 4px;
+  font: 500 13px/1.3 var(--f-body);
+  color: var(--ink-3);
+}
+
+.feed-mute-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-mute-list li,
+.feed-mute-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line-soft, var(--line));
+}
+
+.feed-mute-group .feed-mute-list li {
+  padding-left: 14px;
+}
+
+.feed-mute-who {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--head);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-mute-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-mute-head .feed-mute-count {
+  flex: 1;
+}
+
+.feed-mute-count {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.feed-mutes .text-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Already 44px tall: on touch the hit area stays inside the button, so it
+   never reaches past the sheet's scrolling edge. */
+.feed-mutes .feed-mutes-body .text-button::after {
+  inset: 0;
+}
+
 /* Newest at the bottom; the oldest slip off the top. */
 .mon-lines {
   display: flex;
@@ -16315,6 +16756,35 @@ a.jack .jack-socket {
   background: var(--ink-3, #8a8f98);
 }
 
+/* A page that is not a wall board (Home, Server, Weather) can scroll. Its dots
+   sit on a band of the page's own color the width of the screen, and the page
+   ends above the band, so the dots never cover what it shows. */
+html:not([data-wall]) .wall-dots {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: center;
+  padding-bottom: 2px;
+  background: var(--bg);
+  transform: none;
+  opacity: 1;
+}
+
+html:not([data-wall]) .wall-dots button {
+  opacity: 0.35;
+  transition: opacity 0.6s ease;
+}
+
+html:not([data-wall]) .wall-dots.is-lit button {
+  opacity: 1;
+}
+
+html.wall-swipe:not([data-wall]) .shell > main::after {
+  content: '';
+  display: block;
+  height: 26px;
+}
+
 .wall-dots button[aria-current='page']::before {
   width: 16px;
   border-radius: 3px;
@@ -16437,17 +16907,19 @@ html.wall-swipe body {
   gap: 16px;
 }
 
+/* One grid for the three rows, so the times line up under the longest
+   label in any language (Sonnenuntergang, Zonsondergang) instead of a fixed
+   column the label runs past. */
 .sky-sun {
   display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px;
+  align-items: baseline;
   margin: 0;
 }
 
 .sky-sun div {
-  display: grid;
-  grid-template-columns: 8ch 1fr;
-  gap: 8px;
-  align-items: baseline;
+  display: contents;
 }
 
 .sky-sun dt {
@@ -16615,6 +17087,95 @@ html.wall-swipe body {
   display: none;
 }
 
+/* A wall board too tall for its screen, drawn tighter a step at a time
+   (TIGHT in Board.tsx). The text keeps the size the device asked for.
+   1: less room between the cards, inside them and under the status line. */
+.board[data-tight] {
+  --row-gap: 12px;
+}
+
+.board[data-tight] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+  padding: 10px 14px 12px;
+}
+
+.board[data-tight] .section-head {
+  padding-bottom: 6px;
+}
+
+.board[data-tight] .now-block {
+  padding-block: 8px;
+}
+
+.board[data-tight] .now-block h3 {
+  margin-bottom: 4px;
+}
+
+.board[data-tight] .ha-grid {
+  padding-top: 8px;
+  gap: 6px;
+}
+
+.home:has(.board[data-tight]) .wall-status {
+  margin-bottom: 8px;
+}
+
+/* An upright wall's Weather card without its hourly row, the first thing
+   Fit lets go there (useFit in Board.tsx). */
+.cell[data-type='weather'][data-bare] .ww-hours {
+  display: none;
+}
+
+/* A shelf's titles stepped aside stay inside the shelf: positioned against
+   their poster, not the page, which they would otherwise widen. */
+.cell[data-type='recent'][data-bare] .posters li {
+  position: relative;
+}
+
+/* 3: a download client's rows fold into its heading, which already says how
+   many are downloading; a row in trouble stays, and Sonarr's and Radarr's
+   warnings under them. */
+.board[data-tight='3'] .cell[data-type='downloads'] .dl-list:not(.dl-stuck) .dl-row:not(.is-errored, .is-stalled),
+.board[data-tight='4'] .cell[data-type='downloads'] .dl-list:not(.dl-stuck) .dl-row:not(.is-errored, .is-stalled) {
+  display: none;
+}
+
+.board:is([data-tight='3'], [data-tight='4']) .cell[data-type='downloads'] .dl-list:not(.dl-stuck):not(:has(.dl-row:is(.is-errored, .is-stalled))) {
+  display: none;
+}
+
+/* 4: an upright tablet's one column is wide enough for two: Right now's
+   services and the download clients side by side. */
+@media (min-width: 560px) {
+  .board[data-cols='1'][data-tight='4'] .cell:is([data-type='now'], [data-type='downloads']) :has(> :is(.now-block, .dl-group)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 20px;
+    align-content: start;
+  }
+
+  .board[data-cols='1'][data-tight='4'] .cell:is([data-type='now'], [data-type='downloads']) :has(> :is(.now-block, .dl-group)) > :not(.now-block, .dl-group) {
+    grid-column: 1 / -1;
+  }
+
+  .board[data-cols='1'][data-tight='4'] .cell[data-type='now'] .now-block {
+    border: 0;
+  }
+}
+
+/* 2: a Home Assistant tile sets its state beside its name instead of under
+   it, still a full finger high. */
+.board[data-tight]:not([data-tight='1']) .ha-act {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.board[data-tight]:not([data-tight='1']) .ha-state {
+  text-align: right;
+}
+
 html[data-household][data-wall] .topbar,
 html[data-household][data-wall] .fab {
   display: none;
@@ -16672,7 +17233,7 @@ html[data-household][data-wall] main {
   }
 
   html[data-wall] .board {
-    margin-bottom: -24px;
+    margin-bottom: calc(-1 * var(--row-gap, 24px));
   }
 
   /* Paper: a solid bar under an ink rule, like the top bar. */
@@ -16702,9 +17263,31 @@ html[data-household][data-wall] main {
 }
 
 .region-picks {
-  display: flex;
-  flex-wrap: wrap;
+  /* Two even columns, so the three selects share their edges. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 16px;
+  padding-top: 14px;
+}
+
+.region-picks select {
+  width: 100%;
+}
+
+/* The third has the longest words: it takes the row. */
+.region-picks label:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+  .region-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.look-col .section > .check:first-child,
+.look-col .section > h2 + .check {
+  margin-top: 14px;
 }
 
 .region-picks label {
@@ -16901,6 +17484,8 @@ html[data-eink] :is(.seg button[aria-pressed='true'], .seg button[aria-selected=
 /* The Monitor on e-ink: paper, ink, and the waffles in solid black. */
 .monitor.tint-eink {
   --bg: #fff;
+  --raised: #fff;
+  --surface: #fff;
   --line: #000;
   --line-soft: #9a9a9a;
   --ink: #000;
@@ -17797,7 +18382,7 @@ html[data-eink] .room-strip i {
 }
 
 .miner-name {
-  font: 600 14px/1.3 var(--f-mono);
+  font: 600 14.5px/1.3 var(--f-body);
   color: var(--head);
 }
 
@@ -18442,7 +19027,7 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 /* A download's bar is a thin line under its name. */
 .dlp-row .meter,
 .dlp-row .meter > span {
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
 }
 
@@ -19229,6 +19814,27 @@ html[data-eink] .media-lib-row {
   margin-right: 6px;
 }
 
+.dlp-panel-facts > .dlp-ratio:not(:first-child) {
+  margin-left: 14px;
+}
+
+/* The release name as the client has it, for copying or searching. */
+.dlp-raw {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+  font: 400 12px/1.5 var(--f-mono);
+  color: var(--ink-2);
+}
+
+/* A release's picture size, quiet beside its title. */
+.dlp-q {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
 /* The one action that loses files sits apart, at the end of what it would remove. */
 .dlp-panel-end {
   display: flex;
@@ -19716,6 +20322,10 @@ html[data-eink] .media-lib-row {
   align-items: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.wd-pt[data-below] {
+  transform: translate(-50%, 25%);
 }
 
 .wd-pt b {
@@ -20211,14 +20821,19 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   align-content: center;
 }
 
-.cell[data-filled][data-type='sky'] .sky-body { gap: clamp(12px, 5cqi, 64px); }
+/* The times take the width they need and the moon the rest, so a long
+   language wraps the moon's words instead of running the times under it. */
+.cell[data-filled][data-type='sky'] .sky-body { gap: clamp(12px, 5cqi, 64px); grid-template-columns: auto minmax(0, 1fr); }
+.cell[data-filled][data-type='sky'] .sky-moon svg { max-width: 100%; }
 .cell[data-filled][data-type='sky'] .sky-sun { gap: clamp(8px, 4cqh, 28px); }
-.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(6.5cqh, 4.4cqi), 24px); }
-.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(11cqh, 7cqi), 44px); white-space: nowrap; }
-.cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, 4.6cqh, 18px); }
+.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(6.5cqh, 3.4cqi), 24px); }
+.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(11cqh, 5.4cqi), 44px); white-space: nowrap; }
+.cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, min(4.6cqh, 2.8cqi), 18px); }
+/* The moon's name and caption wrap under it, so a long one ("19% verlicht, volle maan op 23 dec") doesn't widen the moon's column into the times. */
+.cell[data-filled][data-type='sky'] :is(.sky-moon-name, .sky-moon-sub) { max-width: 16ch; text-wrap: balance; }
 .cell[data-filled][data-type='sky'] .sky-moon { gap: clamp(2px, 1.5cqh, 10px); }
 .cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(50cqh, 28cqi), 220px); height: clamp(56px, min(50cqh, 28cqi), 220px); }
-.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(6.5cqh, 4.6cqi), 26px); }
+.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(6.5cqh, 3.6cqi), 26px); }
 
 /* Countdown: the days as large as the room allows, shared among however many there are. */
 .cell[data-filled][data-type='countdown'] .count-list { justify-content: center; }
@@ -20775,24 +21390,20 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
   padding-top: 10px;
 }
 
-/* A tile's second line is words and figures; a container or host name there
-   is still a machine's name and keeps the mono face. */
-.tile-stat.mono {
-  font-family: var(--f-mono);
-  letter-spacing: -0.01em;
-}
 
 /* A tall, narrow room (an upright tablet or e-ink panel): the sun's times
    over the moon, each with the full width, instead of side by side with the
    daylight note running into the moon's caption. Only where the room is tall
-   too: narrow and short (half of a small panel) has no height to stack into. */
+   too: narrow and short (half of a small panel) has no height to stack into.
+   .sky-body is the room itself, and a container query styles only what is
+   inside it, so the two halves each take both columns instead. */
 @container (max-width: 440px) and (max-aspect-ratio: 4 / 3) {
-  .cell[data-filled][data-type='sky'] .sky-body {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    align-content: center;
-    gap: clamp(16px, 6cqh, 48px);
+  .cell[data-filled][data-type='sky'] :is(.sky-sun, .sky-moon) {
+    grid-column: 1 / -1;
+    justify-self: center;
   }
+
+  .cell[data-filled][data-type='sky'] .sky-moon { margin-top: clamp(8px, 4cqh, 40px); }
 
   .cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(6cqh, 9cqi), 44px); }
   .cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(26cqh, 40cqi), 220px); height: clamp(56px, min(26cqh, 40cqi), 220px); }
@@ -21025,3 +21636,458 @@ html[data-name='off'] .topbar .wordmark {
     transition: none;
   }
 }
+
+/* A note is not a problem, and a light that is off says nothing. When every
+   line in the header is a note, they carry no light and sit flush with the
+   lines around them. Beside a real problem the space stays, so titles align. */
+.head-alert.alert-info .led {
+  visibility: hidden;
+}
+
+ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.alert-info .led {
+  display: none;
+}
+
+ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.alert-info .head-alert-detail {
+  padding-left: 0;
+}
+
+/* The legend explains only the marks on the page: with nothing down, no line
+   about "down"; with no marks at all, no legend. */
+.tiles:not(:has(.tile[data-tone='warn'])) .lg-line-warn,
+.tiles:not(:has(.tile[data-tone='crit'])) .lg-line-crit,
+.tiles:not(:has(.tile .tile-update)) .lg-line-update,
+.tiles:not(:has(.tile[data-tone='warn'], .tile[data-tone='crit'], .tile .tile-update)) .tile-legend {
+  display: none;
+}
+
+/* Library rows on a wide screen: Monitored, Search and the like are quiet
+   words that take the accent on hover, as on a phone and on Downloads. A box
+   around each, on every row, was the loudest thing on the page. */
+@media (min-width: 761px) {
+  :is(.lib-actions, .lib-season-actions) {
+    gap: 0 18px;
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet,
+  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
+    min-height: 0;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet:is(:hover, :focus-visible):not(:disabled) {
+    color: var(--accent);
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed='false'] {
+    color: var(--ink-3);
+  }
+}
+
+/* Under a finger the quiet words keep a full-size tap area. */
+@media (min-width: 761px) and (pointer: coarse) {
+  :is(.lib-actions, .lib-season-actions) {
+    gap: 0 6px;
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet,
+  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
+
+/* ---------- Update all ----------
+   One card for the run: a title, one segment of the 4px track per container,
+   one line saying what is happening now. Rows carry each container's place. */
+.batch {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 18px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--card-edge);
+}
+
+.batch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.batch-title {
+  margin: 0;
+  font: var(--display-weight) 20px/1.2 var(--f-display);
+  letter-spacing: var(--display-tracking);
+  color: var(--head);
+}
+
+.batch-title small {
+  margin-left: 10px;
+  font: 400 13px/1 var(--f-body);
+  letter-spacing: 0;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-aside {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.batch-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.batch-seg {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.batch-seg i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 600ms var(--ease-out);
+}
+
+/* Checked and already newest: it had its turn, but nothing was updated. */
+.batch-seg[data-status='current'] i {
+  background: var(--ink-3);
+}
+
+.batch-seg[data-status='failed'] i {
+  background: var(--crit);
+}
+
+.batch-seg[data-status='running'] i {
+  animation: batch-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes batch-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.batch-line {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.batch-line b {
+  color: var(--head);
+  font-weight: 500;
+}
+
+.batch-notes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line-soft);
+  list-style: none;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.batch-notes a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.batch-notes a:hover {
+  color: var(--accent);
+}
+
+/* The small ring that means "working": rows, the pill, a busy button. */
+.spin {
+  flex: none;
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--line);
+  border-top-color: var(--head);
+  border-radius: 50%;
+  animation: ptr-spin 0.8s linear infinite;
+}
+
+.row-update-note:is(.is-now, .is-done) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.row-update-note.is-now {
+  color: var(--head);
+}
+
+.row-update-note.is-done {
+  color: var(--ink-2);
+}
+
+a.row-update-note:not(.crit-text) {
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+a.row-update-note:not(.crit-text):hover {
+  color: var(--accent);
+}
+
+/* A page before its data: rows of the list's height, in the track's tone.
+   They hold off a beat so a quick load shows nothing at all. */
+.skel-rows {
+  display: grid;
+  max-width: 960px;
+  padding-top: 18px;
+  opacity: 0;
+  animation: skel-in 240ms var(--ease-out) 320ms forwards;
+}
+
+.skel-rows span {
+  height: 12px;
+  margin: 16px 0;
+  border-radius: 4px;
+  background: var(--line);
+  animation: batch-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes skel-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-rows {
+    opacity: 1;
+    animation: none;
+  }
+
+  .skel-rows span {
+    animation: none;
+  }
+}
+
+/* A busy button: both labels share one cell, so its width is the wider of
+   the two from the start and nothing moves when it starts or stops. */
+.busy-swap {
+  display: inline-grid;
+}
+
+.busy-swap > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.busy-swap > [data-off] {
+  visibility: hidden;
+}
+
+.busy-swap .spin {
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+}
+
+/* A row's Update is a quiet word in the accent: Update all is the page's
+   one solid button, and a column of solid ones read as a wall. */
+.srow-act .button.board-save {
+  min-height: 30px;
+  padding: 0 2px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.srow-act .button.board-save:hover:not(:disabled) {
+  background: transparent;
+  color: var(--head);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .srow-act .button.board-save {
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
+
+/* A status that changes fades in over a moment; it never snaps. */
+.row-update-note,
+.batch-line {
+  animation: skel-in 200ms var(--ease-out) both;
+}
+
+.row-update-note,
+.batch-line {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-update-note,
+  .batch-line {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* An empty Devices list says so in the same plain sentence as every other
+   empty list, not in a dashed box. */
+.device-empty {
+  padding: 16px 0;
+  border: 0;
+  color: var(--ink-3);
+}
+
+/* Only the one that is working is bright. */
+.srow-act .row-update-note:not(.is-now, .crit-text, .ok-text) {
+  color: var(--ink-2);
+}
+
+/* A phone's row has room for the ring and one word; the card carries the step. */
+.note-narrow {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .note-wide {
+    display: none;
+  }
+
+  .note-narrow {
+    display: inline;
+  }
+}
+
+/* The run, in the top bar, on any page. */
+.update-pill {
+  border-style: solid;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--head);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-pill:hover {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .batch-seg[data-status='running'] i {
+    animation: none;
+  }
+
+  .batch-seg i {
+    transition: none;
+  }
+}
+
+/* Trouble shows on the card itself: a tinted outline, as DESIGN.md says of
+   any card in trouble. E-ink keeps its plain ink edge. */
+html:not([data-eink]) .home-header > .masthead-status.tone-crit { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 42%, transparent), var(--card-edge); }
+html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 34%, transparent), var(--card-edge); }
+/* Each problem reads as its own item, not a run-on line. */
+@media (min-width: 761px) {
+  .home-header .head-alerts { column-gap: 22px; }
+}
+/* On a phone each problem line is a full 44 pixel target, and so is its Start. */
+@media (max-width: 760px) and (pointer: coarse) {
+  .home-header .head-alerts { gap: 0; }
+  .home-header .head-alert > a,
+  .home-header .head-alert > button,
+  .home-header .head-alert .alert-start { padding-block: calc((44px - 1.35em) / 2); }
+  .home-header .head-alert a::after { inset: 0 -8px; }
+  .home-header .head-alert .alert-start { padding-inline: 8px; }
+  .home-header .head-alert-more .text-button { padding-block: calc((44px - 1.35em) / 2); }
+}
+/* A phone's arrange bar with More open holds every control without cutting the last one. */
+@media (max-width: 760px) {
+  .is-editing .board-bar:has(.board-bar-tools.is-open) { max-height: 62dvh; }
+}
+.board-foot-hint { margin: 2px 0 0; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+/* Arrange's More panel in three groups: layout, colors, starting over. A rule divides them. */
+.board-tools-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
+.board-tools-group + .board-tools-group { padding-left: 16px; border-left: 1px solid var(--line); }
+.board-bar-tools > .board-tools-group:last-child { margin-left: auto; }
+@media (max-width: 760px) {
+  .board-tools-group { flex: 1 1 100%; }
+  .board-tools-group + .board-tools-group { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  /* Columns and fit are hidden on a phone, so the layout group shows only when it holds something else. */
+  .is-editing .board-tools-group:not(:has(> :not(.board-cols, .board-fit))) { display: none; }
+  .is-editing .board-tools-group:not(:has(> :not(.board-cols, .board-fit))) + .board-tools-group { padding-top: 0; border-top: 0; }
+  .board-bar-tools .board-tools-group .starter-pick { order: 0; }
+  .board-tools-group > :is(.hold, .text-button):last-child { margin-left: auto; }
+}
+/* Widget settings on a phone: Width and Column set the wide layout, so say so. */
+.ws-wide-note { display: none; margin: 0; font-size: 13px; color: var(--ink-3); }
+@media (max-width: 760px) { .ws-wide-note { display: block; } }
+.fatal .button { margin-top: 18px; }
+a.demo-pill { text-decoration: none; }
+.demo-pill-short { display: none; }
+@media (max-width: 760px) {
+  .demo-pill-long { display: none; }
+  .demo-pill-short { display: inline; }
+}
+a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
+/* Connections folds the rest of a group behind one line on every screen. */
+.int-more { border-bottom: 1px solid var(--line-soft); }
+.int-more button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.int-more button:hover { color: var(--ink); }
+.int-more button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.int-more-mark { flex: none; color: var(--ink-3); transition: transform 0.15s ease; }
+.int-more button[aria-expanded='true'] .int-more-mark { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .int-more-mark { transition: none; } }
+/* Unsaved alert numbers keep Save in view. */
+.thresholds-save.is-changed {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line-soft);
+}
+@media (max-width: 760px) {
+  .thresholds-save.is-changed { bottom: var(--tabbar-h, 60px); }
+  /* After a removal the undo line takes its own row, so the board name keeps its width. */
+  .is-editing .board-bar .board-bar-row:first-child:has(.board-undo) { flex-wrap: wrap; }
+  .is-editing .board-bar .board-undo { flex: 1 1 100%; order: -1; }
+}
+.field[aria-invalid='true'] { border-color: var(--crit); }

@@ -16,15 +16,17 @@
 //   own variables hold API keys; if they leaked into a child process they
 //   could override a stack's own .env values with the same names. Compose
 //   reads each stack's .env itself; Patchboard never opens it.
+// - COMPOSE_BINARY swaps the bundled Compose for the host's own, mounted
+//   read-only, so the host and Patchboard agree on each service's config hash.
 
 import { spawn } from 'node:child_process';
 import { hostname } from 'node:os';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, normalize, resolve, sep } from 'node:path';
-import type { Container, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
+import type { Container, UpdateBatch, UpdateBatchItem, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent } from './db.ts';
@@ -154,16 +156,63 @@ export function composeMounted(containers: Container[]): boolean {
  * The helper that recreates Patchboard: its own new image, run once with the
  * Docker socket and the compose folders at their host paths, removed after.
  */
-export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number }): string[] {
+export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number; compose?: string }): string[] {
   const dirs = [...new Set([o.dir, ...o.files.map((f) => dirname(f))])];
+  // `compose`: the host path of the host's own Compose, which the helper runs too.
+  const own = '/usr/local/bin/host-compose';
   return [
     'run', '-d', '--rm', '--name', `patchboard-self-update-${o.at}`, '--user', '0:0',
     '-v', `${o.sock}:/var/run/docker.sock`,
     ...dirs.flatMap((d) => ['-v', `${d}:${d}:ro`]),
-    '-w', o.dir, '--entrypoint', 'docker', o.image,
-    'compose', '-p', o.project, ...o.files.flatMap((f) => ['-f', f]),
+    ...(o.compose ? ['-v', `${o.compose}:${own}:ro`, '-w', o.dir, '--entrypoint', own, o.image] : ['-w', o.dir, '--entrypoint', 'docker', o.image, 'compose']),
+    '-p', o.project, ...o.files.flatMap((f) => ['-f', f]),
     'up', '-d', '--no-deps', '--pull', 'never', o.service,
   ];
+}
+
+/** Where on the host the mounted COMPOSE_BINARY comes from, for the self-update helper. */
+async function hostCompose(): Promise<string | undefined> {
+  const me = await whoAmI();
+  if (!config.composeBinary || !me) return undefined;
+  const r = await inspect(me).catch(() => null);
+  return r?.Mounts?.find((m) => m.Destination === config.composeBinary)?.Source;
+}
+
+/** Whether the mounted COMPOSE_BINARY starts here at all: a reason when it doesn't. Asked once per path. */
+const composeProbes = new Map<string, Promise<string | undefined>>();
+export function composeProblem(bin: string): Promise<string | undefined> {
+  let p = composeProbes.get(bin);
+  if (!p) {
+    p = probeCompose(bin);
+    composeProbes.set(bin, p);
+  }
+  return p;
+}
+
+function probeCompose(bin: string): Promise<string | undefined> {
+  const named = `COMPOSE_BINARY is ${bin}`;
+  let st;
+  try {
+    st = statSync(bin);
+  } catch {
+    return Promise.resolve(`${named}, and nothing is mounted there. Mount the host's docker compose at that path, read-only.`);
+  }
+  // Docker makes an empty folder when the host side of a mount doesn't exist.
+  if (st.isDirectory()) return Promise.resolve(`${named}, and a folder is mounted there, so the host path in that mount doesn't exist. Check it with docker info, or remove COMPOSE_BINARY to use the Compose in Patchboard's image.`);
+  return new Promise((done) => {
+    let out = '';
+    const child = spawn(bin, ['version'], { timeout: 15_000 });
+    child.stdout.on('data', (b: Buffer) => (out += b.toString('utf8')));
+    child.stderr.on('data', (b: Buffer) => (out += b.toString('utf8')));
+    child.on('error', (err) =>
+      done(
+        err.message.includes('ENOENT')
+          ? `${named}, but that file can't start inside Patchboard's image. It is most likely built for glibc, and the image is Alpine. Docker's own Compose release runs anywhere; otherwise remove COMPOSE_BINARY to use the Compose in Patchboard's image.`
+          : `${named}, but it didn't start: ${err.message}`,
+      ),
+    );
+    child.on('close', (code) => done(code === 0 ? undefined : `${named}, but docker compose version exited with ${code}${out.trim() ? `: ${redact(out.trim()).slice(0, 200)}` : ''}`));
+  });
 }
 
 /** Whether a container can be updated from Patchboard, and why not. */
@@ -171,6 +220,10 @@ export async function eligibility(c: Container): Promise<UpdateEligibility> {
   // An update recreates from the compose files, which live on that other machine.
   if (c.host) return { ok: false, reason: `Updates run on Patchboard's own host. Update ${c.name.replace(/@[^@]+$/, '')} on ${c.host}.` };
   if (!runner.cli) return { ok: false, reason: 'This is the slim image, which has no Docker CLI. Use the full image to update from Patchboard.' };
+  if (config.composeBinary) {
+    const problem = await composeProblem(config.composeBinary);
+    if (problem) return { ok: false, reason: problem };
+  }
   if (c.name === (await whoAmI()) && !(await selfSocket())) {
     return { ok: false, reason: 'Updating Patchboard from here needs the Docker socket mounted. Behind a socket proxy, run docker compose pull and up -d in its folder.' };
   }
@@ -277,12 +330,14 @@ export function watchJob(id: string, fn: (j: UpdateJob) => void): () => void {
 
 /** The newest job for a container, so a reloaded page can pick up where it was. */
 export function latestJobFor(container: string): UpdateJob | undefined {
-  const list = [...jobs.values()].filter((j) => j.container === container).sort((a, b) => b.startedAt - a.startedAt);
+  // A cancelled job changed nothing, so it is not this container's news.
+  const list = [...jobs.values()].filter((j) => j.container === container && j.status !== 'cancelled').sort((a, b) => b.startedAt - a.startedAt);
   return list[0] && publicJob(list[0]);
 }
 
 function emit(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }): void {
   for (const fn of j.listeners) fn(publicJob(j));
+  batchMaybeEnded();
 }
 
 function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: string, status: UpdateStep['status'], note?: string): void {
@@ -307,7 +362,9 @@ function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: st
     // Minimal environment on purpose: see the note at the top of the file.
     const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' };
     if (config.dockerHost) env.DOCKER_HOST = config.dockerHost;
-    const child = spawn(runner.command, [...runner.prefix, ...args], { cwd, env });
+    // The host's own Compose, when mounted, runs in place of `docker compose`.
+    const own = args[0] === 'compose' ? config.composeBinary : undefined;
+    const child = own ? spawn(own, args.slice(1), { cwd, env }) : spawn(runner.command, [...runner.prefix, ...args], { cwd, env });
     const onData = (buf: Buffer) => {
       for (const line of buf.toString('utf8').split(/\r?\n|\r/)) {
         const t = line.trim();
@@ -318,7 +375,7 @@ function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: st
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    child.on('error', (err) => fail(new Error(err.message.includes('ENOENT') ? 'The docker CLI is missing from the image' : err.message)));
+    child.on('error', (err) => fail(new Error(!err.message.includes('ENOENT') ? err.message : own ? `Nothing runs at COMPOSE_BINARY, ${own}` : 'The docker CLI is missing from the image')));
     child.on('close', (code) => (code === 0 ? ok() : fail(new Error(`docker ${args.includes('pull') ? 'pull' : 'compose'} exited with ${code}`))));
   });
 }
@@ -429,7 +486,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       recordEvent('container.action', c.name, 'update');
       if (self) {
         // Recreating our own container ends this process, so a helper does it.
-        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now() }), dir);
+        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now(), compose: await hostCompose() }), dir);
         step(j, 'recreate', 'done', 'Handed to a helper. Patchboard restarts on the new image and this page reconnects.');
         step(j, 'healthy', 'skipped');
         j.status = 'done';
@@ -454,12 +511,17 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       if (unhealthy && runner.autoRollback) j.log.push('Not healthy on the new image: putting the previous one back.');
       emit(j);
       onDone();
-      release();
-      if (unhealthy && runner.autoRollback)
+      if (unhealthy && runner.autoRollback) {
+        // The rollback takes the slot this update held, so the next one in
+        // line waits for it instead of starting on top of it.
+        running = null;
         void startRollback(j.id, onDone, true).catch((err) => {
           j.log.push(`Couldn't roll back on its own: ${(err as Error).message}`);
           emit(j);
+          // It never took the slot: hand it on.
+          if (!running) release();
         });
+      } else release();
     }
   });
   return publicJob(j);
@@ -542,6 +604,106 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
     }
   })();
   return publicJob(j);
+}
+
+/**
+ * Update all: every container handed in, one after another through the same
+ * line single updates wait in. One that can't be updated from here is skipped
+ * with its reason; one that fails doesn't stop the rest.
+ */
+let batch: { id: string; startedAt: number; preparing: boolean; stopping: boolean; entries: { container: string; jobId?: string; reason?: string }[] } | null = null;
+
+export function getBatch(): UpdateBatch | null {
+  if (!batch) return null;
+  const items: UpdateBatchItem[] = batch.entries.map((e) => {
+    const j = e.jobId ? jobs.get(e.jobId) : undefined;
+    if (!j) return { container: e.container, status: 'skipped', reason: e.reason };
+    if (j.status === 'done') return { container: e.container, status: j.to === j.from ? 'current' : 'done' };
+    if (j.status === 'failed') return { container: e.container, status: 'failed', reason: j.error };
+    if (j.status === 'running') {
+      const step = j.steps.find((x) => x.status === 'running');
+      return { container: e.container, status: 'running', step: step?.key, stepStartedAt: step?.startedAt ?? j.startedAt };
+    }
+    return { container: e.container, status: j.status };
+  });
+  const active = batch.preparing || items.some((i) => i.status === 'queued' || i.status === 'running');
+  const ends = batch.entries.map((e) => (e.jobId ? jobs.get(e.jobId)?.finishedAt : undefined)).filter((t): t is number => !!t);
+  return {
+    id: batch.id,
+    startedAt: batch.startedAt,
+    ...(!active ? { finishedAt: ends.length ? Math.max(...ends) : batch.startedAt } : {}),
+    active,
+    ...(batch.stopping && active ? { stopping: true } : {}),
+    items,
+    serverNow: Date.now(),
+  };
+}
+
+// An Update all run is told about once, when its last update ends.
+let onBatchEnd: ((b: UpdateBatch) => void) | null = null;
+let toldBatch = '';
+
+/** Call `fn` once for each Update all run, when nothing in it is running or waiting any more. */
+export function watchBatchEnd(fn: ((b: UpdateBatch) => void) | null): void {
+  onBatchEnd = fn;
+}
+
+function batchMaybeEnded(): void {
+  if (!batch || batch.id === toldBatch) return;
+  const b = getBatch()!;
+  if (b.active) return;
+  toldBatch = b.id;
+  onBatchEnd?.(b);
+}
+
+/** Start one. `start` begins a single container's update, or throws with the reason it can't. */
+export async function startBatch(list: Container[], start: (c: Container) => Promise<UpdateJob>): Promise<UpdateBatch> {
+  const now = getBatch();
+  if (now?.active) return now;
+  const mine = { id: randomUUID(), startedAt: Date.now(), preparing: true, stopping: false, entries: [] as { container: string; jobId?: string; reason?: string }[] };
+  batch = mine;
+  try {
+    for (const c of list) {
+      // Stopped while the line was still forming: the rest never join it.
+      if (mine.stopping) break;
+      try {
+        mine.entries.push({ container: c.name, jobId: (await start(c)).id });
+      } catch (err) {
+        mine.entries.push({ container: c.name, reason: (err as Error).message });
+      }
+    }
+  } finally {
+    mine.preparing = false;
+  }
+  batchMaybeEnded();
+  return getBatch()!;
+}
+
+/** Stop after the update that is running: those still waiting are let go, unchanged. */
+export function stopBatch(): UpdateBatch | null {
+  if (!batch) return null;
+  batch.stopping = true;
+  const ids = new Set(batch.entries.map((e) => e.jobId));
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const j = queue[i].j;
+    if (!ids.has(j.id)) continue;
+    queue.splice(i, 1);
+    j.status = 'cancelled';
+    j.waitingFor = undefined;
+    j.finishedAt = Date.now();
+    emit(j);
+  }
+  return getBatch();
+}
+
+/** Tests start from an empty line. */
+export function resetUpdaterForTests(): void {
+  jobs.clear();
+  queue.length = 0;
+  running = null;
+  batch = null;
+  toldBatch = '';
+  onBatchEnd = null;
 }
 
 /** Demo mode: a rollback with the same steps as the real one, timed. */

@@ -1,0 +1,52 @@
+name: Site
+
+# Lighthouse against patchboard.run: after a change to the site, and once a
+# week. Cloudflare builds and deploys the site from dev by itself; this only
+# checks what it serves.
+
+on:
+  push:
+    branches: [dev]
+    paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**', 'docs/brand/**']
+  schedule:
+    - cron: '0 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Wait for Cloudflare to deploy the push
+        if: github.event_name == 'push'
+        run: sleep 300
+      # Each page in the live sitemap, so a new page is checked without being listed here.
+      - name: Lighthouse on every page in the sitemap
+        run: |
+          set -o pipefail
+          pages=$(curl -fsS https://patchboard.run/sitemap.xml | grep -o '<loc>[^<]*' | cut -c6-)
+          test -n "$pages"
+          for page in $pages; do node site/lighthouse.mjs "$page"; done
+
+  # Every page the build makes, as patchboard.run serves it: status codes,
+  # redirects from the other names, social images, browser errors and other
+  # sites (site/check.mjs). A new page is checked without being listed here.
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - name: Wait for Cloudflare to deploy the push
+        if: github.event_name == 'push'
+        run: sleep 300
+      - run: npm run site:live

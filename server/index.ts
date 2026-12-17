@@ -11,7 +11,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { Adapter } from './adapters/adapter.ts';
-import type { ArrData, CarData, ChecksData, ContainerDetail, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
+import type { ArrData, CarData, ChecksData, Container, ContainerDetail, FeedMute, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
@@ -52,7 +52,7 @@ import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './
 import { kavitaAdapter, kavitaCover, komgaAdapter, komgaCover } from './adapters/comics.ts';
 import { calendarAdapter } from './adapters/calendar.ts';
 import { booksAdapter } from './adapters/books.ts';
-import { anyNotifier, channels, send } from './notify.ts';
+import { anyNotifier, channels, notifyUpdateRun, send } from './notify.ts';
 import { pendingIds, type SeerrClient, seerrClient } from './adapters/seerr.ts';
 import { mediaControl, plexSections } from './adapters/media-control.ts';
 import { prowlarrControl } from './adapters/indexers.ts';
@@ -81,7 +81,8 @@ import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
 import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
-import { APP_VERSION, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
+import { APP_VERSION, FEED_MUTES, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
+import { withMute } from '../shared/feed.ts';
 import { seedDemoCar } from './demo-car.ts';
 import { demoSelfReleases, selfReleases } from './self-releases.ts';
 import { runbookFor } from './notes.ts';
@@ -112,12 +113,13 @@ import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, ho
 import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, passwordMatches, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
 import * as oidc from './oidc.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
-import { checkSelfImage, eligibility, getJob, latestJobFor, selfCheckStatus, startDemoRollback, startDemoUpdate, startRollback, startUpdate, watchJob } from './updater.ts';
+import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchBatchEnd, watchJob, whoAmI } from './updater.ts';
 import { checkUrl, forgetPin } from './adapters/checks.ts';
 import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
 import { poster } from './art.ts';
-import { clearUpdate, flagUpdate, setHold } from './updates.ts';
+import { clearUpdate, flagUpdate, heldContainers, pendingUpdates, setHold } from './updates.ts';
+import { registrySummary } from './imagewatch.ts';
 import { adoptYaml, type AppOrder, validateOrder } from '../shared/order.ts';
 import { fromHomepage } from './homepage.ts';
 import { redact } from './redact.ts';
@@ -760,6 +762,7 @@ app.get('/api/logs/:name', (c) => {
   const name = c.req.param('name');
   if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
   const tail = Math.min(Number(c.req.query('tail') ?? 300) || 300, 2000);
+  const since = Math.floor(Number(c.req.query('since'))) || undefined;
   return streamSSE(c, async (stream) => {
     const ac = new AbortController();
     stream.onAbort(() => ac.abort());
@@ -769,7 +772,7 @@ app.get('/api/logs/:name', (c) => {
       // A stopped container's logs arrive all at once and the stream ends: wait for every
       // line to go out before closing, or the last ones are lost.
       const writes: Promise<void>[] = [];
-      await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal);
+      await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal, since);
       await Promise.all(writes);
     } catch (err) {
       await stream.writeSSE({ event: 'failure', data: JSON.stringify({ message: (err as Error).message }) });
@@ -857,6 +860,24 @@ app.post('/api/containers/:name/ignore', async (c) => {
   recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name);
   hub.refreshAlerts(true);
   return c.json({ ok: true });
+});
+
+// Mute a container in the Monitor feed, or one message from it, or unmute it.
+// Every screen follows. Home and alerts still see everything.
+app.post('/api/monitor/mutes', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
+  const b = await c.req.json<{ who?: unknown; shape?: unknown; sample?: unknown; mute?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+  const name = typeof b.who === 'string' ? b.who.trim() : '';
+  if (!name || name.length > 128) return c.json({ error: 'Say which container: who' }, 400);
+  if (typeof b.mute !== 'boolean') return c.json({ error: 'Say mute: true or false' }, 400);
+  if (b.shape !== undefined && (typeof b.shape !== 'string' || !b.shape.startsWith(`${name}|`) || b.shape.length > 300)) return c.json({ error: 'That message shape is not from this container' }, 400);
+  const sample = typeof b.sample === 'string' ? b.sample.slice(0, 200) : undefined;
+  const list = withMute(kvGet<FeedMute[]>(FEED_MUTES) ?? [], { who: name, shape: b.shape as string | undefined, sample }, b.mute, Date.now());
+  kvSet(FEED_MUTES, list);
+  recordAudit(who(c), b.mute ? 'feed.mute' : 'feed.unmute', b.shape ? `${name}: ${sample ?? ''}` : name);
+  hub.emitFeedMutes(list);
+  return c.json({ ok: true, mutes: list });
 });
 
 // The same for an alert that isn't a container: an offline UniFi device stays
@@ -1505,7 +1526,7 @@ app.post('/api/dns/:id/domains/:action', async (c) => {
 // Overseerr or Jellyseerr. The Requests page reads its lists straight from
 // the app while open, and acts only on what it was last sent.
 const requestsApi = () => (config.demo ? demoRequestsApi : seerrApi);
-const NO_SEERR = 'Overseerr or Jellyseerr is not set up';
+const NO_SEERR = 'Seerr is not set up';
 
 app.get('/api/requests/find', async (c) => {
   const api = requestsApi();
@@ -2232,6 +2253,17 @@ app.post('/api/containers/:name/update', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   const ctr = hub.containers().find((x) => x.name === name);
   if (!ctr) return c.json({ error: 'No such container' }, 404);
+  recordAudit(who(c), 'container.update', name);
+  try {
+    return c.json(await beginUpdate(ctr));
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 409);
+  }
+});
+
+/** Begin one container's update, or throw with the reason it can't be updated from here. */
+async function beginUpdate(ctr: Container): Promise<UpdateJob> {
+  const name = ctr.name;
   const done = () => {
     hub.emitUpdates();
     void hub.pollNow('docker');
@@ -2239,7 +2271,10 @@ app.post('/api/containers/:name/update', async (c) => {
     hub.refreshChanges();
   };
   // An update recreates the container and starts it, stopped or not, as compose does.
-  if (config.demo) return c.json(startDemoUpdate(name, () => (demoContainerAction(name, 'start', 0), done())));
+  if (config.demo) {
+    if (name.includes('@')) throw new Error("Updates run on Patchboard's own host.");
+    return startDemoUpdate(name, () => (demoContainerAction(name, 'start', 0), done()));
+  }
   // "Answering" is checked live during the wait, not from the last minute's result.
   const svc = getCatalog().groups.flatMap((g) => g.services).find((s) => s.container === name);
   const url = svc ? checkUrl(svc) : null;
@@ -2253,12 +2288,49 @@ app.post('/api/containers/:name/update', async (c) => {
       return false;
     }
   };
-  recordAudit(who(c), 'container.update', name);
-  try {
-    return c.json(await startUpdate(ctr, answering, done));
-  } catch (err) {
-    return c.json({ error: (err as Error).message }, 409);
-  }
+  return startUpdate(ctr, answering, done);
+}
+
+// Update all: every container with an update waiting, one after another.
+// Held ones are left alone. Patchboard goes last, since its own update
+// restarts the server that is keeping count.
+app.get('/api/updates/batch', (c) => c.json(getBatch()));
+
+// Patchboard's own last look at the registries, for Settings.
+app.get('/api/updates/registry', (c) =>
+  c.json(
+    config.demo
+      ? { at: Date.now() - 2 * 3_600_000, checked: 38, newer: ['sonarr'], unknown: [{ name: 'homepage-custom', reason: 'Built here, so there is nothing to compare.' }] }
+      : registrySummary(),
+  ),
+);
+watchBatchEnd((b) => void notifyUpdateRun(b));
+
+app.post('/api/updates/all', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const going = getBatch();
+  if (going?.active) return c.json(going);
+  const pending = pendingUpdates();
+  const held = heldContainers();
+  const self = config.demo ? null : await whoAmI();
+  const list = hub
+    .containers()
+    .filter((x) => (pending[x.name] || x.staleImage) && !held.has(x.name))
+    .sort((a, b) => Number(a.name === self) - Number(b.name === self));
+  if (!list.length) return c.json({ error: 'Nothing is waiting for an update.' }, 409);
+  const user = who(c);
+  return c.json(
+    await startBatch(list, async (ctr) => {
+      const j = await beginUpdate(ctr);
+      recordAudit(user, 'container.update', ctr.name);
+      return j;
+    }),
+  );
+});
+
+app.post('/api/updates/batch/stop', (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  return c.json(stopBatch());
 });
 
 app.post('/api/jobs/:id/rollback', async (c) => {
@@ -2290,7 +2362,7 @@ app.get('/api/jobs/:id', (c) => {
     let finished = false;
     const stop = watchJob(id, (j) => {
       void stream.writeSSE({ data: JSON.stringify(j) });
-      if (j.status === 'done' || j.status === 'failed') finished = true;
+      if (j.status === 'done' || j.status === 'failed' || j.status === 'cancelled') finished = true;
     });
     await new Promise<void>((resolve) => {
       const t = setInterval(() => finished && resolve(), 500);
@@ -3164,9 +3236,10 @@ const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.liste
   console.log(`patchboard: listening on :${info.port}`);
 });
 
-// A public demo starts over on a schedule: it leaves, Docker's restart
-// policy brings it back, and its data tmpfs comes back empty, so one
-// visitor's changes never linger for the next (examples/public-demo.yml).
+// A public demo starts over on a schedule. The image starts server/start.ts,
+// which runs this file as a child and resets it in place (DEMO_RESET_MINUTES
+// is 0 here then). Started directly, the demo leaves instead, and Docker's
+// restart policy brings it back on an empty tmpfs.
 if (config.demo && config.demoResetMinutes > 0) {
   setTimeout(() => {
     console.log('patchboard: demo reset');

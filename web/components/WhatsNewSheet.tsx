@@ -11,6 +11,7 @@ import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { SelfUpdate } from './Updater.tsx';
 import { locale } from '../lib/region.ts';
+import { Mark } from './Mark.tsx';
 
 const RELEASES = 'https://github.com/sourpatchdad/patchboard/releases';
 
@@ -47,21 +48,26 @@ export default function WhatsNew({
   const canUpdate = !snap!.readOnly && !!me.container && !!snap!.features?.includes('updates');
   // An edge build shows the notes of the release it grew from.
   const shown = newer.length ? newer : releases.filter((r) => r.version === baseVersion(version));
+  // Everything older than what's shown above, one line each, opened one at a time.
+  const earlier = releases.filter((r) => !shown.includes(r) && !newer.includes(r));
   const title = newer.length ? `Update to v${newer[0].version}` : newImage ? 'A newer image is out' : `What's new in v${baseVersion(version)}`;
 
   return (
     <div className="palette-backdrop" onClick={onClose}>
       <div className="palette drawer whats-new" ref={modal} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{title}</h2>
+        <header className="drawer-head whats-new-head">
+          <Mark />
+          <div>
+            <h2>{title}</h2>
+            <p className="settings-note">
+              You're on v{showVersion(version)}
+              {tag ? `, from the ${tag} tag` : ''}.
+            </p>
+          </div>
           <button type="button" className="text-button" onClick={onClose}>
             Close
           </button>
         </header>
-        <p className="settings-note">
-          You're on v{showVersion(version)}
-          {tag ? `, from the ${tag} tag` : ''}.
-        </p>
         <div className="whats-new-body">
           {shown.map((r) => (
             <section key={r.version} className="whats-new-release">
@@ -71,6 +77,19 @@ export default function WhatsNew({
               <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
             </section>
           ))}
+          {earlier.length > 0 && (
+            <section className="whats-new-earlier" aria-label="Earlier releases">
+              <h3>Earlier releases</h3>
+              {earlier.map((r) => (
+                <details key={r.version}>
+                  <summary>
+                    v{r.version} <span className="whats-new-date">{day(r.at)}</span>
+                  </summary>
+                  <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
+                </details>
+              ))}
+            </section>
+          )}
           {!shown.length && (
             <p className="settings-note">
               {newImage
@@ -94,7 +113,7 @@ export default function WhatsNew({
               </p>
             ))}
           <a className="text-button" href={RELEASES} target="_blank" rel="noreferrer">
-            All releases
+            All releases on GitHub
           </a>
         </footer>
       </div>

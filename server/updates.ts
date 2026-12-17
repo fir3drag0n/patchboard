@@ -10,7 +10,16 @@ import { kvGet, kvSet } from './db.ts';
 interface Stored extends ImageUpdate {
   /** Image id the container had when the notice arrived. */
   imageIdAtNotice?: string;
+  /** When the container was last missing from Docker's list, while it stays missing. */
+  goneSince?: number;
+  /** Who found it: Diun's notice, or Patchboard's own look at the registry. */
+  source?: 'diun' | 'registry';
 }
+
+// A container is missing for a few seconds while compose recreates it, and
+// all of a host's containers are missing while that host doesn't answer. Diun
+// sends a notice once, so the mark waits this long before it goes with them.
+const GONE_GRACE = 24 * 60 * 60_000;
 
 const KEY = 'image-updates';
 
@@ -40,25 +49,40 @@ export function recordDiunNotice(n: DiunNotice, containers: Container[]): string
   if (n.status === 'new') return [];
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   for (const c of matches) {
-    all[c.name] = { image: c.image, at: Date.now(), link: n.hub_link || undefined, imageIdAtNotice: c.imageId };
+    all[c.name] = { image: c.image, at: Date.now(), link: n.hub_link || undefined, imageIdAtNotice: c.imageId, source: 'diun' };
   }
   kvSet(KEY, all);
   return matches.map((c) => c.name);
 }
 
-/** Drop flags whose container now runs a different image, or no longer exists. Returns true if anything changed. */
-export function settleUpdates(containers: Container[]): boolean {
+/**
+ * Drop flags whose container now runs a different image, or has been gone a
+ * day. Returns true if what pendingUpdates shows changed.
+ */
+export function settleUpdates(containers: Container[], now = Date.now()): boolean {
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   const byName = new Map(containers.map((c) => [c.name, c]));
   let changed = false;
+  let saved = false;
   for (const [name, u] of Object.entries(all)) {
     const c = byName.get(name);
-    if (!c || (u.imageIdAtNotice && c.imageId && c.imageId !== u.imageIdAtNotice)) {
+    if (!c) {
+      if (!u.goneSince) {
+        u.goneSince = now;
+        saved = true;
+      } else if (now - u.goneSince > GONE_GRACE) {
+        delete all[name];
+        changed = true;
+      }
+    } else if (u.imageIdAtNotice && c.imageId && c.imageId !== u.imageIdAtNotice) {
       delete all[name];
       changed = true;
+    } else if (u.goneSince) {
+      delete u.goneSince;
+      saved = true;
     }
   }
-  if (changed) kvSet(KEY, all);
+  if (changed || saved) kvSet(KEY, all);
   return changed;
 }
 
@@ -66,7 +90,7 @@ export function pendingUpdates(): Record<string, ImageUpdate> {
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   const held = heldContainers();
   // A container held at its version never shows an update: not on Home, in Stacks, an alert or the summary.
-  return Object.fromEntries(Object.entries(all).filter(([k]) => !held.has(k)).map(([k, { imageIdAtNotice: _drop, ...u }]) => [k, u]));
+  return Object.fromEntries(Object.entries(all).filter(([k]) => !held.has(k)).map(([k, { imageIdAtNotice: _drop, goneSince: _gone, source: _source, ...u }]) => [k, u]));
 }
 
 const HOLDS = 'update-holds';
@@ -86,19 +110,20 @@ export function setHold(name: string, on: boolean): boolean {
   return true;
 }
 
-/** Flag one container as Diun would: Patchboard found its own newer image. */
-export function flagUpdate(c: Container, link?: string): boolean {
+/** Flag one container as Diun would: Patchboard found a newer image itself. A mark already there stays as it is. */
+export function flagUpdate(c: Container, link?: string, source: Stored['source'] = 'registry'): boolean {
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   if (all[c.name]) return false;
-  all[c.name] = { image: c.image, at: Date.now(), link, imageIdAtNotice: c.imageId };
+  all[c.name] = { image: c.image, at: Date.now(), link, imageIdAtNotice: c.imageId, source };
   kvSet(KEY, all);
   return true;
 }
 
-/** Clear one container's mark: it runs the newest image, or someone dismissed it. */
-export function clearUpdate(name: string): boolean {
+/** Clear one container's mark: it runs the newest image, or someone dismissed it. `only`: clear it only if that one made it. */
+export function clearUpdate(name: string, only?: Stored['source']): boolean {
   const all = kvGet<Record<string, Stored>>(KEY) ?? {};
   if (!(name in all)) return false;
+  if (only && all[name].source !== only) return false;
   delete all[name];
   kvSet(KEY, all);
   return true;

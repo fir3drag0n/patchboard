@@ -23,6 +23,8 @@ import { serviceFor } from '../lib/services.ts';
 import { CtrUpdateButton, useCtrUpdates } from '../components/UnraidUpdate.tsx';
 import { ONE_COLUMN, useMedia } from '../lib/phone.ts';
 import { useUrlChoice } from '../lib/url.ts';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { recordedPool } from '../../shared/pools.ts';
 
 const DAY = 86_400_000;
 
@@ -83,14 +85,17 @@ export function Server() {
   const [params, setParams] = useSearchParams();
   const { data: docker } = useSource<DockerData>('docker');
   // A phone or a tablet held upright, where the two columns would stack into one.
-  const phone = useMedia(ONE_COLUMN);
+  // A short landscape screen keeps its three columns (GLANCE): a wall tablet
+  // is narrower than one column's limit, and the segments would leave it
+  // scrolling a third of the page.
+  const phone = useMedia(ONE_COLUMN) && !glance;
   const [seg, setSeg] = useUrlChoice<Seg>('show', SEGS, 'storage');
   // A link to one section (#disks, from the header's drive temperatures) opens the part that holds it.
   const linked = SEG_OF[decodeURIComponent(hash.slice(1)).replace(/^storage-.*/, 'storage')];
   useEffect(() => {
     if (phone && linked && linked !== seg) setSeg(linked);
   }, [phone, linked]);
-  if (!snap) return null;
+  if (!snap) return <PageSkeleton className="server" title="Server" />;
   // Other Docker hosts (DOCKER_HOSTS) each get a view of their own: ?host=name.
   const others = (docker?.hosts ?? []).map((h) => h.name);
   const host = others.includes(params.get('host') ?? '') ? params.get('host')! : null;
@@ -118,13 +123,13 @@ export function Server() {
   if (host) return <OtherServer host={host} picker={picker} docker={docker} now={now} page={page} glance={glance} />;
   // Arriving at a section you've hidden (the header's CPU graph, say): say so, instead of landing nowhere.
   const wanted = decodeURIComponent(hash.slice(1)).replace(/^storage-.*/, 'storage');
-  const hiddenHere = (page.hidden ?? []).includes(wanted) ? SERVER_SECTIONS.find((x) => x.id === wanted)?.label : undefined;
+  const hiddenHere = ((phone && page.phone ? page.phone : page).hidden ?? []).includes(wanted) ? SERVER_SECTIONS.find((x) => x.id === wanted)?.label : undefined;
 
   const part = (id: string) => {
     switch (id) {
       case 'storage':
         return nas ? (
-          nas.pools.map((p) => <PoolSection key={p.name} pool={p} snapshots={nas.snapshots} now={now} />)
+          nas.pools.map((p) => <PoolSection key={p.name} pool={p} tracked={p.name === recordedPool(nas.pools, snap.poolHistory)?.name} snapshots={nas.snapshots} now={now} />)
         ) : nasSource ? (
           <NasStorage nas={nasSource.data as NasSystem | null} label={nasSource.label} />
         ) : (
@@ -167,9 +172,9 @@ export function Server() {
           <h1 className="page-title">Server</h1>
           <p className="detail-ident">{[title !== 'Server' ? title : null, ...facts].filter(Boolean).join(', ')}</p>
         </div>
-        <CustomizePage page="server" title="Server" sections={SERVER_SECTIONS} />
+        <CustomizePage page="server" title="Server" sections={SERVER_SECTIONS} narrow={phone} />
       </header>
-      {picker}
+      {!glance && picker}
 
       {hiddenHere && <p className="update-notice">{hiddenHere} is hidden on this page. Customize shows it again.</p>}
       {phone ? (
@@ -182,7 +187,7 @@ export function Server() {
             ))}
           </div>
           <div className="detail-main" role="tabpanel" aria-label={segLabel(seg)}>
-            {[...arrange(MAIN, page), ...arrange(SIDE, page)]
+            {[...arrange(MAIN, page, true), ...arrange(SIDE, page, true)]
               .filter((id) => SEG_OF[id] === seg)
               .map((id) => (
                 <Fragment key={id}>{part(id)}</Fragment>
@@ -191,7 +196,12 @@ export function Server() {
         </>
       ) : (
       <div className="detail-grid">
-        <div className="detail-main">{arrange(MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}</div>
+        <div className="detail-main">
+          {/* At a glance the machines head the first column, not a row across all three.
+              A wall device moves them to the strip along the foot of the screen. */}
+          {glance && picker}
+          {arrange(MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}
+        </div>
         <aside className="detail-side">
           {arrange(SIDE, page)
             .sort((a, b) => (glance ? Number(a === 'cpu') - Number(b === 'cpu') : 0))
@@ -205,7 +215,8 @@ export function Server() {
   );
 }
 
-function PoolSection({ pool, snapshots, now }: { pool: Pool; snapshots: number | null; now: number }) {
+/** `tracked`: this pool has the history, so it gets the growth line and forecast. */
+function PoolSection({ pool, tracked, snapshots, now }: { pool: Pool; tracked: boolean; snapshots: number | null; now: number }) {
   const limits = useLimits();
   const h = useHistory(['pool.used', 'pool.size'], 24 * 90, 120, 15 * 60_000);
   const level = storageLevel(pool.usedPct, limits);
@@ -225,8 +236,8 @@ function PoolSection({ pool, snapshots, now }: { pool: Pool; snapshots: number |
         </span>
       </div>
       <Meter label={`Storage used on ${pool.name}`} value={pool.usedPct} level={level} />
-      <p className="forecast-line">{forecast(h['pool.used'], pool, now)}</p>
-      <Spark data={h['pool.used']} height={40} format={size} min={Math.min(...(h['pool.used'] ?? [[0, 0]]).map((p) => p[1])) * 0.98} label="Pool used, last 90 days" />
+      {tracked && <p className="forecast-line">{forecast(h['pool.used'], pool, now)}</p>}
+      {tracked && <Spark data={h['pool.used']} height={40} format={size} min={Math.min(...(h['pool.used'] ?? [[0, 0]]).map((p) => p[1])) * 0.98} label="Pool used, last 90 days" />}
       <dl className="ledger">
         <Row k="Health">
           <span className={pool.healthy ? '' : 'crit-text'}>
@@ -814,6 +825,9 @@ function CpuWeek() {
 
 function Busiest() {
   const { data: stats } = useSource<StatsData>('stats');
+  // A household device can't open a container's page, so its names are words, not links.
+  const look = !!useStore().snap?.household;
+  const name = (n: string) => (look ? <span className="ident">{n}</span> : <Link to={`/c/${n}`} className="ident">{n}</Link>);
   if (!stats) return null;
   const list = Object.entries(stats.containers);
   if (!list.length) return null;
@@ -827,7 +841,7 @@ function Busiest() {
           <ol>
             {byCpu.map(([n, s]) => (
               <li key={n}>
-                <Link to={`/c/${n}`} className="ident">{n}</Link>
+                {name(n)}
                 <span className="num">{pct(s.cpu)}</span>
               </li>
             ))}
@@ -838,7 +852,7 @@ function Busiest() {
           <ol>
             {byMem.map(([n, s]) => (
               <li key={n}>
-                <Link to={`/c/${n}`} className="ident">{n}</Link>
+                {name(n)}
                 <span className="num">{size(s.memBytes)}</span>
               </li>
             ))}

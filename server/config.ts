@@ -177,6 +177,19 @@ function build(str: Lookup) {
      */
     composeRoot: str('COMPOSE_ROOT'),
 
+    /**
+     * The host's own docker compose binary, mounted read-only at this path.
+     * Updates then run the same Compose as the host, so both compute the same
+     * config hash and neither recreates what the other started. Unset, the
+     * Compose bundled in the image runs.
+     */
+    composeBinary: str('COMPOSE_BINARY'),
+
+    /** How often Patchboard asks registries about every container's image, in hours. 0 turns it off. */
+    updateCheckHours: ((n) => (Number.isFinite(n) && n >= 0 ? n : 6))(Number(str('UPDATE_CHECK_HOURS') ?? 6)),
+    /** Sign-ins for private registries: "ghcr.io=user:token", comma-separated. */
+    registryLogins: str('REGISTRY_LOGINS'),
+
     /** Read-only mounts of the server's own notes and logs (see docker-compose). */
     docsPath: str('DOCS_PATH') ?? mounted('/docs'),
     logsPath: str('LOGS_PATH') ?? mounted('/logs'),
@@ -232,7 +245,7 @@ function build(str: Lookup) {
     trakt: traktId
       ? { clientId: traktId, clientSecret: traktSecret, staticToken: traktToken, redirectUri: str('TRAKT_REDIRECT_URI') ?? 'http://localhost' }
       : undefined,
-    frigate: str('FRIGATE_URL') ? { url: trimSlash(str('FRIGATE_URL')!) } : undefined,
+    frigate: str('FRIGATE_URL') ? { url: trimSlash(str('FRIGATE_URL')!), webUrl: str('FRIGATE_WEB_URL') ? trimSlash(str('FRIGATE_WEB_URL')!) : undefined } : undefined,
     pihole: str('PIHOLE_URL') ? { url: trimSlash(str('PIHOLE_URL')!), password: str('PIHOLE_PASSWORD') } : undefined,
     adguard: str('ADGUARD_URL')
       ? { url: trimSlash(str('ADGUARD_URL')!), username: str('ADGUARD_USERNAME'), password: str('ADGUARD_PASSWORD') }

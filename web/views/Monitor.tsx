@@ -19,8 +19,11 @@ import { t as tr, tn } from '../lib/i18n.ts';
 import { pct, size, speed, temp } from '../lib/format.ts';
 import { useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
+import { recordedPool } from '../../shared/pools.ts';
+import { feedMuted, feedShape, jsonMessage } from '../../shared/feed.ts';
+import { FeedMuteSheet } from '../components/FeedMuteSheet.tsx';
 
-interface FeedLine {
+export interface FeedLine {
   key: string;
   at: number;
   level: 'warn' | 'error' | 'event';
@@ -55,6 +58,7 @@ export function Monitor() {
   const poolHistory = useHistory(['pool.used'], 24 * 30, 120, 30 * 60_000);
   const week = useHistory(['cpu'], 24 * 7, 1000, 10 * 60_000);
   const problems = useProblemFeed();
+  const [muting, setMuting] = useState(false);
 
   useEffect(() => setPageName('Monitor'), []);
   useFollowOpens();
@@ -84,7 +88,10 @@ export function Monitor() {
       })),
     [snap?.changes],
   );
-  const feed = useMemo(() => [...events, ...problems].sort((a, b) => a.at - b.at).slice(-120), [events, problems]);
+  // Everything that came, for the mute sheet; what isn't muted, for the feed.
+  const heard = useMemo(() => [...events, ...problems].sort((a, b) => a.at - b.at).slice(-120), [events, problems]);
+  const mutes = snap?.feedMutes;
+  const feed = useMemo(() => heard.filter((l) => !feedMuted(mutes, l.who, l.text)), [heard, mutes]);
 
   // Sign-in and the connecting state live in the regular page frame.
   if (auth && !snap) return <Navigate to="/" replace />;
@@ -102,7 +109,8 @@ export function Monitor() {
   const host = nas?.hostname ?? snap.brand?.name ?? 'patchboard';
   // E-ink redraws once a minute, so its clock shows no seconds.
   const time = new Date(now).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', ...(eink ? {} : { second: '2-digit' }), hour12: !clock24 });
-  const pool = nas?.pools[0];
+  // The pool the storage history follows, so its line matches its numbers.
+  const pool = recordedPool(nas?.pools, snap?.poolHistory);
   const poolLevel = pool ? (pool.usedPct >= limits.poolCritPct ? 'is-crit' : pool.usedPct >= limits.poolWarnPct ? 'is-warn' : '') : '';
   const netMax = Math.max(1, ...rxLine.map((p) => p[1]), ...txLine.map((p) => p[1]));
   // While TrueNAS's live feed reconnects (after a restart), the last recorded reading stands in.
@@ -268,7 +276,15 @@ export function Monitor() {
       </section>
 
       <section className="mon-feed" aria-label="Events and log problems">
-        <p className="mon-label">{tr('feed')}</p>
+        <div className="mon-feed-head">
+          <p className="mon-label">{tr('feed')}</p>
+          {!snap.readOnly && (
+            <button type="button" className="mon-mute" aria-haspopup="dialog" onClick={() => setMuting(true)}>
+              {snap.feedMutes?.length ? tn(snap.feedMutes.length, '{n} muted', '{n} muted') : tr('mute')}
+            </button>
+          )}
+        </div>
+        {muting && <FeedMuteSheet lines={heard} mutes={snap.feedMutes ?? []} onClose={() => setMuting(false)} />}
         <ol className="mon-lines">
           {feed.map((l) => (
             <li key={l.key} className={`lvl-${l.level}`}>
@@ -465,9 +481,9 @@ function useProblemFeed(): FeedLine[] {
     type Raw = { at: number; container: string; level: 'warn' | 'error'; text: string };
     const add = (prev: FeedLine[], l: Raw): FeedLine[] => {
       const text = plainLine(l.text, l.container);
-      const same = shape(l.container, text);
+      const same = feedShape(l.container, text);
       // The same message again within ten minutes: one line, counted, moved to now.
-      const i = prev.findIndex((p) => p.at > l.at - 10 * 60_000 && shape(p.who, p.text) === same);
+      const i = prev.findIndex((p) => p.at > l.at - 10 * 60_000 && feedShape(p.who, p.text) === same);
       if (i >= 0) {
         const hit = prev[i];
         return [...prev.slice(0, i), ...prev.slice(i + 1), { ...hit, at: l.at, text, count: (hit.count ?? 1) + 1 }];
@@ -482,8 +498,15 @@ function useProblemFeed(): FeedLine[] {
         setLines((prev) => batch.reduce(add, prev));
       }
     }, EINK_MS);
+    // A reconnect sends the server's backlog again. A line already here is not
+    // a repeat of its message, so it is neither counted nor shown twice.
+    const got = new Set<string>();
     es.onmessage = (m) => {
       const l = JSON.parse(m.data as string) as Raw;
+      const id = `${l.at}\n${l.container}\n${l.text}`;
+      if (got.has(id)) return;
+      got.add(id);
+      if (got.size > 1000) got.delete(got.values().next().value!);
       if (einkOn()) held.push(l);
       else setLines((prev) => add(prev, l));
     };
@@ -506,17 +529,7 @@ const NEST = /^\[Nest\]\s+\d+\s+-\s+[\d/.-]+,?\s+[\d:]+(?:\s*[AP]M)?\s*/i;
 
 /** A JSON log line (autobrr, Go and Node apps): its message, plus the error when there is one. */
 function fromJson(text: string): string {
-  const t = text.trim();
-  if (!t.startsWith('{')) return text;
-  try {
-    const o = JSON.parse(t) as Record<string, unknown>;
-    const msg = [o.message, o.msg, o.Message].find((v): v is string => typeof v === 'string');
-    const err = [o.error, o.err].find((v): v is string => typeof v === 'string');
-    if (!msg && !err) return text;
-    return [msg, err].filter(Boolean).join(': ');
-  } catch {
-    return text;
-  }
+  return jsonMessage(text) ?? text;
 }
 
 /** Today's lines by time; older ones say the day too ("tue 22:13"), so the order reads right. */
@@ -540,12 +553,3 @@ function plainLine(text: string, container: string): string {
   return t.trim();
 }
 
-/** A message without its numbers, ids and quoted values: two lines with the same shape are the same news. */
-function shape(who: string, text: string): string {
-  const bare = text
-    .toLowerCase()
-    .replace(/"[^"]*"|'[^']*'/g, '"')
-    .replace(/[0-9a-f]{8,}|\d+(?:[.,:]\d+)*/g, '#')
-    .slice(0, 90);
-  return `${who}|${bare}`;
-}

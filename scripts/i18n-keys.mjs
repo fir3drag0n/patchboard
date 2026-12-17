@@ -25,6 +25,8 @@ for (const f of files) {
   const s = readFileSync(f, 'utf8');
   // t('x'), tr('x'), tx('x', parts), msg('x'), and tn(n, 'one', 'many').
   for (const m of s.matchAll(new RegExp(String.raw`\b(?:t|tr|tx|msg)\(` + str, 'g'))) keys.add(pick(m, 1));
+  // tc('x', 'place'): x in one place, keyed x|place.
+  for (const m of s.matchAll(new RegExp(String.raw`\btc\(` + str + String.raw`,\s*` + str, 'g'))) keys.add(`${pick(m, 1)}|${pick(m, 3)}`);
   for (const m of s.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*` + str + String.raw`,\s*` + str, 'g'))) {
     keys.add(pick(m, 1));
     keys.add(pick(m, 3));
@@ -61,6 +63,8 @@ for (const m of readFileSync('server/alerts.ts', 'utf8').matchAll(new RegExp(Str
 for (const m of readFileSync('server/maintenance.ts', 'utf8').matchAll(new RegExp(String.raw`\bkey:\s*` + str, 'g'))) keys.add(pick(m, 1));
 // A widget's views, named in shared/board.ts.
 for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export function viewsOf[\s\S]*?\n}/)?.[0] ?? '').matchAll(/\['[\w]*', '([^']+)'\]/g)) keys.add(m[1]);
+// The starting layouts under Start over and in New board.
+for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export const STARTERS[^=]*= \[([\s\S]*?)\n\];/)?.[1] ?? '').matchAll(new RegExp(String.raw`^\s{2,4}(?:\{ id: '[\w-]+', )?(?:name|about):\s*` + str + String.raw`(?:, about:\s*` + str + ')?', 'gm'))) { keys.add(pick(m, 1)); keys.add(pick(m, 3)); }
 keys.delete('');
 
 const sorted = [...keys].sort((a, b) => a.localeCompare(b));

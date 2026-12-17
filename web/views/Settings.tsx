@@ -14,7 +14,7 @@ import { WIDGET_INFO } from '../../shared/board.ts';
 import { feedsOf, sourceOf } from '../../shared/feeds.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { land, useLanding } from '../lib/landing.ts';
-import type { CatalogAudit, SelfCheck } from '../../shared/types.ts';
+import type { CatalogAudit, RegistryCheckSummary, SelfCheck } from '../../shared/types.ts';
 import { opening, Section } from '../components/ui.tsx';
 import { IntegrationForm } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
@@ -39,12 +39,15 @@ import {
 import { contrast, FONTS, type FontSet } from '../lib/themes.ts';
 import { useNow, useStore } from '../lib/store.tsx';
 import { agoLong } from '../lib/format.ts';
+import { useJson } from '../lib/api.ts';
 import { SelfUpdate } from '../components/Updater.tsx';
+import { VersionLine } from '../components/WhatsNew.tsx';
 import { CURRENCIES, currency, locale, money, num, REGIONS } from '../lib/region.ts';
 import { LANGUAGES, msg, t as tr, tn, tx } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
 import { Devices } from '../components/Devices.tsx';
 import { tabKeys } from '../lib/tabs.ts';
+import { Busy } from '../components/Busy.tsx';
 
 type Tab = 'look' | 'home' | 'devices' | 'alerts' | 'connections' | 'activity';
 
@@ -203,8 +206,10 @@ export function Settings() {
         )}
       </Section>
 
-      <AppIconSection />
-
+      {/* Three columns on a wide screen, each a group that reads top to
+          bottom: how it looks, what a phone shows, where and how you read. */}
+      <div className="look-cols span-all">
+      <div className="look-col">
       <Section title="Type">
         {/* Each tile is set in the face it picks, the way a theme's card wears its colors. */}
         <div className="font-tiles" role="group" aria-label={tr(groupLabels.font ?? '')}>
@@ -230,8 +235,21 @@ export function Settings() {
         </div>
       </Section>
 
-      <PhoneTabs />
+      <Section title="Service icons">
+        <div className="choice-row">
+          {seg('icons', [
+            ['mono', msg('Grayscale')],
+            ['color', msg('Full color')],
+          ])}
+        </div>
+      </Section>
 
+      <AppIconSection />
+      </div>
+      <div className="look-col">
+      <PhoneTabs />
+      </div>
+      <div className="look-col">
       <Section title="Language and region">
         <div className="region-picks">
           <label>
@@ -307,6 +325,10 @@ export function Settings() {
         <p className="settings-note">{tr('? lists them. Turn them off for speech input; Ctrl K always works.')}</p>
       </Section>
 
+      <Portability />
+      </div>
+      </div>
+
       </>
       )}
       {tab === 'home' && (
@@ -329,17 +351,6 @@ export function Settings() {
 
       </>
       )}
-      {tab === 'look' && (
-      <Section title="Service icons">
-        <div className="choice-row">
-          {seg('icons', [
-            ['mono', msg('Grayscale')],
-            ['color', msg('Full color')],
-          ])}
-        </div>
-      </Section>
-      )}
-      {tab === 'look' && <Portability />}
       {tab === 'connections' && (
         <>
           <div className="seg settings-tabs settings-parts span-all" role="tablist" aria-label={tr('Connections')} onKeyDown={tabKeys}>
@@ -369,8 +380,11 @@ export function Settings() {
       {tab === 'devices' && <Devices />}
       {tab === 'alerts' && (
         <>
-          <Integrations which="notify" />
-          <Digest />
+          {/* Where you hear about trouble, and the weekly note sent there, side by side. */}
+          <div className="alerts-top span-all">
+            <Integrations which="notify" />
+            <Digest />
+          </div>
           <Alerts />
         </>
       )}
@@ -433,6 +447,33 @@ function FinishSetup() {
   );
 }
 
+/** Patchboard's own last look at the registries: when, how many, and what it couldn't check. */
+function RegistryLine() {
+  const { data } = useJson<RegistryCheckSummary | null>('/api/updates/registry');
+  if (!data) return null;
+  const when = agoLong(data.at);
+  const n = data.newer.length;
+  const u = data.unknown.length;
+  return (
+    <small className="registry-line">
+      {data.checked === 1 ? tr('Registry check {when}: 1 container.', { when }) : tr('Registry check {when}: {n} containers.', { when, n: data.checked })}{' '}
+      {n > 0 && (n === 1 ? tr('1 has a newer image.') : tr('{n} have a newer image.', { n }))}
+      {u > 0 && (
+        <details>
+          <summary>{u === 1 ? tr("1 couldn't be checked") : tr("{n} couldn't be checked", { n: u })}</summary>
+          <ul>
+            {data.unknown.map((x) => (
+              <li key={x.name}>
+                {x.name}: {x.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </small>
+  );
+}
+
 /** Patchboard's version, whether a newer image is out, and updating it from here. */
 function AppVersion() {
   const { snap } = useStore();
@@ -460,11 +501,12 @@ function AppVersion() {
   };
   return (
     <div className="app-version">
-      <span>Patchboard {me.version}</span>
+      {/* Opens What's new: every release's notes, and the update when there is one. */}
+      <VersionLine />
       <span className={newer ? 'warn-text' : undefined}>{status}</span>
       {!ro && (
         <button type="button" className="text-button" aria-disabled={busy || undefined} onClick={() => !busy && void checkNow()}>
-          {busy ? tr('Checking...') : tr('Check now')}
+          <Busy on={!!(busy)} word={tr('Checking...')}>{tr('Check now')}</Busy>
         </button>
       )}
       {/* Update shows when there is one, or when Patchboard can't tell; never beside "Up to date". */}
@@ -556,16 +598,16 @@ function Portability() {
         >
           {tr('Copy settings')}
         </button>
-        <button
-          type="button"
-          className="button button-quiet"
-          onClick={() => {
+        <HoldButton
+          danger
+          hint={tr('Hold to reset')}
+          onConfirm={() => {
             resetAppearance();
             setMsg(tr('Back to the defaults.'));
           }}
         >
           {tr('Reset to defaults')}
-        </button>
+        </HoldButton>
       </div>
       <div className="import-row">
         <input className="field" placeholder={tr('Paste settings here')} aria-label={tr('Paste settings here')} value={text} onChange={(e) => setText(e.target.value)} />
@@ -582,7 +624,7 @@ function Portability() {
           {tr('Apply')}
         </button>
       </div>
-      {msg && <p className="settings-note">{msg}</p>}
+      {msg && <p className="settings-note" role="status">{msg}</p>}
     </Section>
   );
 }
@@ -1058,7 +1100,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
       <li
         key={i.id}
         id={`int-${i.id}`}
-        className={`integration tone-${st.tone} ${open === i.id ? 'is-open' : ''} ${st.why ? 'has-why' : ''}`}
+        className={`integration tone-${st.tone} ${open === i.id ? 'is-open' : ''} ${st.why ? 'has-why' : ''} ${i.id === 'diun' ? 'has-extra' : ''}`}
         onKeyDown={(e) => {
           // Escape closes an open setup panel, as it closes every other panel.
           if (e.key === 'Escape' && open === i.id) {
@@ -1075,12 +1117,12 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         <span className="integration-adds">
           <span className="integration-line" title={tr(i.adds)}>{foundIn(i.adds, tr(i.adds), find.trim().toLowerCase()) ?? <WhatItLightsUp id={i.id} adds={tr(i.adds)} />}</span>
           {st.why ? <small>{st.why}</small> : !su && !st.on && i.where && <small>{i.where}</small>}
+          {i.id === 'diun' && <RegistryLine />}
         </span>
         <span className="integration-end">
           <span className={`integration-status tone-${st.tone}`}>
             {/* Off says nothing Set up doesn't. */}
             {st.on || st.why || !su ? (phone && st.tone === 'ok' && open !== i.id ? tr('On') : st.text) : ''}
-            {su?.fromUi && <small>{' '}{tr('Set up here')}</small>}
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (
@@ -1155,7 +1197,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
             {tr('Save them in Patchboard, encrypted, and you can remove those lines. Nothing changes until you do; the .env keeps winning while it has them.')}
           </p>
           <button type="button" className="button" disabled={adopting} onClick={() => void adopt()}>
-            {adopting ? tr('Saving...') : tr('Save them in Patchboard')}
+            <Busy on={!!(adopting)} word={tr('Saving...')}>{tr('Save them in Patchboard')}</Busy>
           </button>
           {moveErr && <p className="crit-text" role="alert">{moveErr}</p>}
         </div>
@@ -1196,15 +1238,18 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
             // An open form stays put whatever the filter; search also knows the variable names (SONARR_KEY).
             .filter((r) => (show === 'here' ? isHere(r) : show === 'on' ? r.st.on : show === 'off' ? !r.st.on : true) || open === r.i.id)
             .filter((r) => !q || `${r.i.name} ${r.i.adds} ${[...r.i.env, ...(r.i.optional ?? [])].join(' ')}`.toLowerCase().includes(q) || open === r.i.id)
-            .sort((a, b) => a.i.name.localeCompare(b.i.name)),
+            // One Patchboard can't reach leads its group; the rest are A to Z.
+            .sort((a, b) => Number(b.st.tone === 'warn') - Number(a.st.tone === 'warn') || a.i.name.localeCompare(b.i.name)),
         })).filter((c) => c.list.length);
+        // With nothing filtered, a group shows what is on and folds the rest behind one line.
+        const folds = which === 'services' && show === 'all' && !q;
         // Balance by rows: each category goes to the shorter column, in order.
         const cols: (typeof cats)[] = [[], []];
         const size = [0, 0];
         for (const c of cats) {
           const k = size[0] <= size[1] ? 0 : 1;
           cols[k].push(c);
-          size[k] += c.list.length + 1;
+          size[k] += (folds ? c.list.filter((r) => r.st.on || open === r.i.id).length + 1 : c.list.length) + 1;
         }
         return (
           <div className="int-cols">
@@ -1218,8 +1263,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
                     </h3>
                   </li>,
                   ...(() => {
-                    // On a phone with nothing filtered, a group shows what is on and folds the rest away.
-                    if (!(phone && which === 'services' && show === 'all' && !q)) return list.map(row);
+                    if (!folds) return list.map(row);
                     const kept = list.filter((r) => r.st.on || open === r.i.id);
                     const rest = list.filter((r) => !(r.st.on || open === r.i.id));
                     if (!rest.length) return kept.map(row);
@@ -1260,7 +1304,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         {tx('More on each: {link}.', {
           link: (
             <a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md" target="_blank" rel="noreferrer">
-              docs/INTEGRATIONS.md
+              {tr('the integrations guide')}
             </a>
           ),
         })}
@@ -1406,7 +1450,7 @@ function Digest() {
       </figure>
       {!ro && !none && (
         <button type="button" className="button button-quiet" disabled={busy} onClick={() => void sendNow()}>
-          {busy ? tr('Sending...') : tr('Send one now')}
+          <Busy on={!!(busy)} word={tr('Sending...')}>{tr('Send one now')}</Busy>
         </button>
       )}
       {note && (
@@ -1418,25 +1462,50 @@ function Digest() {
   );
 }
 
+// Numbers typed but not saved, kept while you look at another tab.
+let alertsDraft: Record<string, string> | null = null;
+
 function Alerts() {
   const { snap } = useStore();
   const readOnly = !!snap?.readOnly;
   const { temp: unit } = useAppearance();
   const [state, setState] = useState<ThresholdState[] | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValuesNow] = useState<Record<string, string>>({});
+  const setValues = (v: Record<string, string>) => {
+    alertsDraft = v;
+    setValuesNow(v);
+  };
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const take = (list: ThresholdState[]) => {
+  const take = (list: ThresholdState[], keep?: Record<string, string> | null) => {
     setState(list);
-    setValues(Object.fromEntries(list.map((t) => [t.name, t.value])));
+    alertsDraft = null;
+    setValuesNow({ ...Object.fromEntries(list.map((t) => [t.name, t.value])), ...keep });
+    if (keep) alertsDraft = keep;
   };
   useEffect(() => {
     void fetch('/api/setup/thresholds')
       .then((r) => r.json())
-      .then((b) => take(b.thresholds as ThresholdState[]));
+      .then((b) => take(b.thresholds as ThresholdState[], alertsDraft));
   }, []);
   if (!state) return null;
   const changed = state.some((t) => !t.locked && (values[t.name] ?? '') !== t.value);
+  // A number outside its range is caught at the field, before Save.
+  const outside = (t: (typeof THRESHOLDS)[number]) => {
+    const v = (values[t.name] ?? '').trim();
+    if (t.kind !== 'number' || !v || state.find((x) => x.name === t.name)?.locked) return false;
+    const n = Number(v);
+    return !Number.isFinite(n) || (t.min !== undefined && n < t.min) || (t.max !== undefined && n > t.max);
+  };
+  // A warning at or above its alarm would never show: say so at the warning.
+  const above = (t: (typeof THRESHOLDS)[number]) => {
+    if (!t.name.includes('_WARN')) return false;
+    const pair = THRESHOLDS.find((x) => x.name === t.name.replace('_WARN', '_CRIT'));
+    if (!pair || outside(t) || outside(pair)) return false;
+    const num = (x: (typeof THRESHOLDS)[number]) => Number((values[x.name] ?? '').trim() || x.default);
+    return num(t) >= num(pair);
+  };
+  const invalid = THRESHOLDS.some((t) => outside(t) || above(t));
   const save = async () => {
     setBusy(true);
     setMsg(null);
@@ -1485,6 +1554,8 @@ function Alerts() {
                           placeholder={t.kind === 'list' ? 'example.com' : t.default}
                           value={values[t.name] ?? ''}
                           disabled={readOnly}
+                          aria-invalid={outside(t) || above(t) || undefined}
+                          aria-describedby={`hint-${t.name}`}
                           onChange={(e) => setValues({ ...values, [t.name]: e.target.value })}
                         />
                         {t.unit && <span className="threshold-unit">{tr(t.unit)}</span>}
@@ -1492,7 +1563,9 @@ function Alerts() {
                       </>
                     )}
                   </span>
-                  <small className="threshold-hint">
+                  <small className="threshold-hint" id={`hint-${t.name}`}>
+                    {outside(t) && <span className="crit-text" role="alert">{tr('Between {min} and {max}.', { min: String(t.min), max: String(t.max) })} </span>}
+                    {above(t) && <span className="crit-text" role="alert">{tr('Lower than the alarm.')} </span>}
                     {tr(t.hint)}
                     {t.kind === 'number' && !st.locked && ` ${tr('Default {value}.', { value: `${t.default}${t.unit === '°C' ? '°C' : t.unit?.startsWith('%') ? '%' : t.unit ? ` ${t.unit}` : ''}` })}`}
                   </small>
@@ -1503,9 +1576,9 @@ function Alerts() {
         </Section>
       ))}
       {!readOnly && (
-        <div className="thresholds-save">
-          <button type="button" className="button" disabled={!changed} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
-            {busy ? tr('Saving...') : tr('Save')}
+        <div className={`thresholds-save${changed ? ' is-changed' : ''}`}>
+          <button type="button" className="button" disabled={!changed || invalid} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
+            <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
           {changed && (
             <button type="button" className="text-button" onClick={() => take(state)}>

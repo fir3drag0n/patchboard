@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { compareVersions } from '../../shared/version.ts';
-import { selfReleases } from '../self-releases.ts';
+import { demoSelfReleases, selfReleases } from '../self-releases.ts';
 
 test('versions compare by number, not as text', () => {
   assert.equal(compareVersions('1.10.0', '1.9.3'), 1);
@@ -38,4 +38,13 @@ test('release notes: published releases only, newest first, asked for at most on
   }) as typeof fetch;
   const later = await selfReleases(t + 2 * 3600_000, down);
   assert.equal(later.length, 3);
+});
+
+test('the demo lists earlier releases after the running one, newest first', () => {
+  const list = demoSelfReleases('1.33.0+dev.abc1234');
+  assert.equal(list[0].version, '1.33.0+dev.abc1234');
+  const earlier = list.slice(1).map((r) => r.version);
+  assert.ok(earlier.length >= 3);
+  assert.deepEqual(earlier, [...earlier].sort((a, b) => compareVersions(b, a)));
+  for (const v of earlier) assert.equal(compareVersions(v, '1.33.0'), -1);
 });

@@ -119,7 +119,7 @@ export const INTEGRATIONS: Integration[] = [
     adds: 'Who is watching, the moment it changes, recently added, Next up, what you watched lately and how big the library is, with posters that open the item in Jellyfin.',
     env: ['JELLYFIN_URL', 'JELLYFIN_KEY'],
     optional: ['JELLYFIN_USER'],
-    where: 'Jellyfin: Dashboard, API Keys, +. JELLYFIN_USER picks whose Next up to show; blank uses the first admin.',
+    where: 'Jellyfin: Dashboard, API Keys, +. Whose library (JELLYFIN_USER) picks whose Next up to show; blank uses the first admin.',
     source: true,
   },
   {
@@ -128,7 +128,7 @@ export const INTEGRATIONS: Integration[] = [
     adds: 'Who is watching, recently added, Next up, what you watched lately and how big the library is, with posters that open the item in Emby.',
     env: ['EMBY_URL', 'EMBY_KEY'],
     optional: ['EMBY_USER'],
-    where: 'Emby: Settings, Advanced, API Keys, New API Key. EMBY_USER works as it does for Jellyfin.',
+    where: 'Emby: Settings, Advanced, API Keys, New API Key. Whose library (EMBY_USER) works as it does for Jellyfin.',
     source: true,
   },
   {
@@ -535,10 +535,10 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     id: 'overseerr',
-    name: 'Overseerr or Jellyseerr',
+    name: 'Seerr',
     adds: 'A Requests widget: what people asked for, with posters, and Approve or Decline on each. The Requests page lists every request and asks for something new.',
     env: ['OVERSEERR_URL', 'OVERSEERR_KEY'],
-    where: 'Settings, General, API Key, in Overseerr or Jellyseerr.',
+    where: 'Settings, General, API Key, in Seerr. Overseerr and Jellyseerr work the same way.',
     source: true,
   },
   {
@@ -658,7 +658,8 @@ export const INTEGRATIONS: Integration[] = [
     name: 'Frigate',
     adds: "Cameras: each one's newest frame on the board, refreshed while you look; tap one to watch it live. Online or offline, and what the cameras that detect saw today.",
     env: ['FRIGATE_URL'],
-    where: 'Frigate’s address; its API needs no key on the local network.',
+    optional: ['FRIGATE_WEB_URL'],
+    where: 'Frigate’s address; its API needs no key on the local network. When Patchboard reaches Frigate at an address your browser can’t, such as http://frigate:5000 on a Docker network, set the web address to the one you open Frigate at, such as its sign-in port 8971.',
     source: true,
   },
   {
@@ -673,10 +674,10 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'diun',
     name: 'Diun',
-    adds: 'Marks containers with a newer image; the mark clears once the container runs it.',
+    adds: 'Marks containers with a newer image; the mark clears once the container runs it. Patchboard also asks the registries itself every 6 hours and marks what Diun missed.',
     env: [],
-    optional: ['HOOK_TOKEN'],
-    where: 'Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it.',
+    optional: ['HOOK_TOKEN', 'UPDATE_CHECK_HOURS', 'REGISTRY_LOGINS'],
+    where: 'Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it. Patchboard’s own registry check needs nothing for public images; for a private one, add its registry’s sign-in as host=user:token.',
     source: false,
   },
   {
@@ -684,8 +685,8 @@ export const INTEGRATIONS: Integration[] = [
     name: 'Updates from the UI',
     adds: 'Pull and recreate one compose service from its page, watch each step, and roll back to the previous image if it fails or misbehaves.',
     env: [],
-    optional: ['COMPOSE_ROOT'],
-    where: 'Mount your compose folders read-only at the same path as on the host.',
+    optional: ['COMPOSE_ROOT', 'COMPOSE_BINARY'],
+    where: 'Mount your compose folders read-only at the same path as on the host. To run the host’s own Compose, mount its docker compose binary read-only and set COMPOSE_BINARY to that path.',
     source: false,
   },
   {

@@ -36,6 +36,9 @@ function dockerGet(path: string, signal?: AbortSignal, target: Target = dockerTa
         reject(new Error(`Docker API ${res.statusCode}`));
         return;
       }
+      // A followed log can go quiet for hours. Once Docker has answered, only
+      // the abort signal ends it, or a quiet container's logs stop at 8 seconds.
+      if (signal) req.setTimeout(0);
       resolve(res);
     });
     req.on('error', (err: NodeJS.ErrnoException) => {
@@ -152,6 +155,13 @@ async function listFrom(target: Target, host?: string): Promise<Container[]> {
         ...(host ? { host } : {}),
       };
     });
+}
+
+/** The image a container runs, as Docker describes it, for the registry check. */
+export async function inspectImage(name: string, imageId: string): Promise<import('../registry.ts').LocalImage> {
+  const { target } = targetOf(name);
+  const r = await dockerJson<{ Id: string; RepoDigests?: string[]; Os?: string; Architecture?: string; Variant?: string }>(`/images/${encodeURIComponent(imageId)}/json`, target);
+  return { id: r.Id, repoDigests: r.RepoDigests ?? [], os: r.Os, arch: r.Architecture, variant: r.Variant };
 }
 
 export function dockerAdapter(): Adapter<DockerData> {
@@ -382,12 +392,14 @@ export async function followLogs(
   tail: number,
   onLine: (line: { stream: 'out' | 'err'; text: string; at?: number }) => void,
   signal: AbortSignal,
+  /** Only lines from this second on, in Unix seconds: a page picking a log back up. */
+  since?: number,
 ): Promise<void> {
   const { target, bare } = targetOf(name);
   const inspect = await dockerJson<{ Config: { Tty: boolean } }>(`/containers/${encodeURIComponent(bare)}/json`, target);
   const tty = inspect.Config.Tty;
   const res = await dockerGet(
-    `/containers/${encodeURIComponent(bare)}/logs?follow=1&stdout=1&stderr=1&timestamps=1&tail=${tail}`,
+    `/containers/${encodeURIComponent(bare)}/logs?follow=1&stdout=1&stderr=1&timestamps=1&tail=${tail}${since ? `&since=${since}` : ''}`,
     signal,
     target,
   );

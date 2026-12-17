@@ -8,7 +8,7 @@ import { boardList } from './boards.ts';
 import { readFileSync } from 'node:fs';
 import { emptyTrack, settle, type Track } from './transitions.ts';
 import type { Adapter } from './adapters/adapter.ts';
-import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
+import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, FeedMute, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
 import { computeAlerts, IGNORED_ALERTS } from './alerts.ts';
 import { maintenanceAlerts } from './maintenance.ts';
@@ -18,11 +18,23 @@ import { anyNotifier, notifyAlerts, send } from './notify.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
 import { getCatalog, setCatalogContainers } from './catalog.ts';
 import { config } from './config.ts';
-import { firstEventAt, kvGet, kvSet, lastEventAt, latestSample, pruneAudit, listChanges, prune, pruneSamples, recordEvent, recordSamples } from './db.ts';
+import { clearSamples, firstEventAt, kvGet, kvSet, lastEventAt, latestSample, pruneAudit, listChanges, prune, pruneSamples, recordEvent, recordSamples } from './db.ts';
+import { poolSample } from '../shared/pools.ts';
+
+/** kv: which pool the storage history follows (shared/pools.ts). */
+const POOL_HISTORY = 'pool.history';
 import { demoContainers, demoSampleHistory } from './demo.ts';
 import { seedPoolHistoryFromAudits } from './notes.ts';
 import { heldContainers, pendingUpdates, settleUpdates } from './updates.ts';
-import { watchContainerEvents } from './adapters/docker.ts';
+import { inspectImage, watchContainerEvents } from './adapters/docker.ts';
+import { checkImages, parseLogins } from './imagewatch.ts';
+import { RegistryClient } from './registry.ts';
+
+/** Where the Monitor feed's mutes are kept (shared/feed.ts). */
+export const FEED_MUTES = 'feed-mutes';
+
+/** When this server started; a demo's pages reload when it changes. */
+const STARTED = Date.now();
 
 type Listener = (e: ServerEvent) => void;
 
@@ -165,6 +177,18 @@ export class Hub {
     };
     setTimeout(selfCheck, 60_000).unref();
     setInterval(selfCheck, H).unref();
+    // Every image's registry, every few hours, for what Diun missed. Settings
+    // can change the pace or turn it off; an hour later it looks again.
+    const registry = new RegistryClient(fetch, (host) => parseLogins(config.registryLogins).get(host));
+    const imageCheck = async () => {
+      const hours = config.updateCheckHours;
+      if (!config.demo && hours > 0) {
+        const flagged = await checkImages(this.containers(), { client: registry, inspect: inspectImage, self: await whoAmI() }).catch(() => false);
+        if (flagged) this.emitUpdates();
+      }
+      setTimeout(() => void imageCheck(), (hours > 0 ? hours : 1) * H).unref();
+    };
+    setTimeout(() => void imageCheck(), 3 * 60_000).unref();
     setInterval(() => this.sample(), 60_000).unref();
     // A problem waits two minutes before it notifies; this tick sends it on time.
     setInterval(() => void notifyAlerts(this.alerts), 30_000).unref();
@@ -201,9 +225,15 @@ export class Hub {
     const last = latestSample('pool.used');
     if (!last || at - last.at >= 6 * 3_600_000) {
       const nas = this.sources.truenas?.ok ? (this.sources.truenas.data as TruenasData) : null;
-      const pool = nas?.pools.slice().sort((a, b) => b.sizeBytes - a.sizeBytes)[0];
-      if (pool) out.push(['pool.used', pool.usedBytes], ['pool.size', pool.sizeBytes]);
-      else if (sys?.pool) out.push(['pool.used', sys.pool.usedBytes], ['pool.size', sys.pool.totalBytes]);
+      const s = poolSample(nas?.pools, sys?.pool, kvGet<string>(POOL_HISTORY), !!config.truenas);
+      if (s) {
+        if (s.restart) {
+          clearSamples('pool.used');
+          clearSamples('pool.size');
+        }
+        kvSet(POOL_HISTORY, s.id);
+        out.push(['pool.used', s.used], ['pool.size', s.size]);
+      }
     }
     // The car's own readings, once each time Tessie has a newer one, kept a month.
     const cars = this.sources.tessie?.ok ? (this.sources.tessie.data as CarData) : null;
@@ -349,6 +379,11 @@ export class Hub {
     this.emit({ type: 'household', id, ...view });
   }
 
+  /** The Monitor feed's mutes changed: every screen leaves the same lines out. */
+  emitFeedMutes(mutes: FeedMute[]): void {
+    this.emit({ type: 'feedMutes', mutes });
+  }
+
   /** The catalog changed outside a poll (e.g. a rearrange): tell every tab. */
   emitCatalog(): void {
     const cat = getCatalog();
@@ -374,6 +409,7 @@ export class Hub {
   snapshot(): Snapshot {
     return {
       demo: config.demo,
+      ...(config.demo ? { demoStarted: STARTED } : {}),
       generatedAt: Date.now(),
       sources: this.sources,
       alerts: this.alerts,
@@ -384,6 +420,8 @@ export class Hub {
       readOnly: config.readOnly,
       ignored: kvGet<string[]>('ignored') ?? [],
       ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
+      feedMutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [],
+      poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
       limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi },
       pages: kvGet('pages') ?? {},
