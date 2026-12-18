@@ -15,6 +15,8 @@ permissions:
 
 jobs:
   current:
+    # Fork: the demo belongs to upstream; a fork has nothing to compare.
+    if: github.repository != 'fir3drag0n/patchboard'
     runs-on: ubuntu-latest
     steps:
       - name: Compare the demo with the latest release

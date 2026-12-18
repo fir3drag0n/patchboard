@@ -32,6 +32,9 @@ const DAY = 86_400_000;
 // Busiest sits right above Containers: the two belong together.
 const MAIN = ['storage', 'busiest', 'containers', 'datasets', 'alerts', 'cloudsync', 'backups'];
 const SIDE = ['resources', 'cpu', 'disks', 'links'];
+// Fork: a wall tablet keeps upstream's order and sections, so the page fits one screen.
+const GLANCE_MAIN = ['storage', 'datasets', 'alerts', 'cloudsync', 'backups'];
+const GLANCE_SIDE = ['resources', 'cpu', 'busiest', 'disks'];
 
 // A phone or an upright tablet shows one part of the page at a time, picked from a segmented
 // control, instead of every section in one long column.
@@ -200,10 +203,10 @@ export function Server() {
           {/* At a glance the machines head the first column, not a row across all three.
               A wall device moves them to the strip along the foot of the screen. */}
           {glance && picker}
-          {arrange(MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}
+          {arrange(glance ? GLANCE_MAIN : MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}
         </div>
         <aside className="detail-side">
-          {arrange(SIDE, page)
+          {arrange(glance ? GLANCE_SIDE : SIDE, page)
             .sort((a, b) => (glance ? Number(a === 'cpu') - Number(b === 'cpu') : 0))
             .map((id) => (
               <Fragment key={id}>{part(id)}</Fragment>
